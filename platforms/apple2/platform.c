@@ -111,6 +111,12 @@ void rp_colour(unsigned char c)         /* the text screen has no colours */
     inverse = c == RP_RED || c == RP_MAGENTA;
 }
 
+void rp_shape(char code, const unsigned char *bits)     /* the characters are in a ROM */
+{
+    (void)code;
+    (void)bits;
+}
+
 void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char width)
 {
     unsigned char x = wherex(), y = wherey();

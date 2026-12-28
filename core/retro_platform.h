@@ -66,8 +66,21 @@ void rp_colour(unsigned char c);    /* the colour of rp_text from now on, on bla
                                        CPC: red, yellow, magenta are orange, green and cyan are green;
                                        QL: red and magenta are red, green and cyan green, yellow white;
                                        Apple II: red and magenta are inverse, the others normal;
-                                       Atari XL: always white;
+                                       Atari XL: own characters only (rp_shape), other text white;
                                        Atari ST on a monochrome monitor: no colours */
+
+/* ---- own characters (Solder Bugs, 2026-12-28; not in the kits yet) -------------------------------- */
+
+void rp_shape(char code, const unsigned char *bits);
+                                    /* rp_text shows the character code as this picture from now on: 8 bytes,
+                                       top row first, bit 7 = left; bits must stay valid. After rp_init;
+                                       rp_exit brings the old characters back.
+                                         - A text has either own characters (and blanks) or ordinary
+                                           ones, not both.
+                                         - Atari XL: 4 pixels of double width and 4 colours, the one of
+                                           rp_colour at the time of rp_shape. Draw in double pixels.
+                                         - Apple II, PC with CGA: no pictures. Take characters that
+                                           look a little like them. */
 
 /* ---- time --------------------------------------------------------------------------------------- */
 

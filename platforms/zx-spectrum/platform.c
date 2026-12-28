@@ -15,10 +15,18 @@
 #define WHITE_ON_BLACK 0x47             /* attribute: bit 6 bright, bits 3-5 paper, bits 0-2 ink */
 #define FLAGS    (*(volatile unsigned char *)23611)
 
+static unsigned char chars[96 * 8];
+
+void rp_shape(char code, const unsigned char *bits)
+{
+    memcpy(chars + ((unsigned int)(code - 32) << 3), bits, 8);
+}
+
 unsigned char rp_init(void)
 {
     ATTR_P = ATTR_T = BORDCR = WHITE_ON_BLACK;
     outp(254, 0);                       /* the border */
+    memcpy(chars, (void *)0x3D00, sizeof chars);        /* the ROM's font, from the blank on */
     rp_clear();                         /* the loader left "Bytes: name" on the screen */
     FLAGS &= ~0x20;                     /* forget keys from before the start */
     return RP_OK | RP_NO_NETWORK;       /* no network calls in this start; the Spectranet layer adds them */
@@ -88,7 +96,7 @@ void rp_colour(unsigned char c)
     attribute = 0x40 | inks[c];
 }
 
-/* straight into the bitmap with the ROM's font (from the space at $3D00): no cursor, no scrolling */
+/* straight into the bitmap with a copy of the ROM's font: no cursor, no scrolling */
 void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char width)
 {
     unsigned char *p, *font;
@@ -99,7 +107,7 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
     for (; width && col < RP_COLS; --width, ++col) {
         p = (unsigned char *)(0x4000 | (unsigned int)(row & 0x18) << 8 | (row & 7) << 5 | col);
         *(unsigned char *)(0x5800 + ((unsigned int)row << 5) + col) = attribute;
-        font = (unsigned char *)(0x3C00 + ((unsigned int)(*s ? *s++ : ' ') << 3));
+        font = chars + ((unsigned int)((*s ? *s++ : ' ') - 32) << 3);
         for (l = 0; l < 8; ++l) {
             *p = *font++;
             p += 256;                   /* the next pixel line of a character is 256 bytes on */

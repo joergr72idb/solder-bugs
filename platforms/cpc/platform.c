@@ -15,8 +15,11 @@ static unsigned char read_char(void) __naked    /* KM READ CHAR: a key, or 0 - n
     __endasm;
 }
 
+static void copy_font(void);
+
 unsigned char rp_init(void)
 {
+    copy_font();
     cpc_print("\x04\x01"                /* mode 1 (40 columns, 4 colours) */
               "\x1c\x10\x20\x20"        /* INK 0: black. The firmware takes the pen's low 4 bits and the */
               "\x1c\x01\x1a\x1a"        /* ink's low 5, so 16 and 32 stand for 0. INK 1: white */
@@ -86,7 +89,6 @@ unsigned char rp_wait_key(void)
  * right 4 pixels. A byte's high nibble alone is pen 1, the low one pen 2, both pen 3. The next
  * pixel line is &800 on. The firmware scrolls by moving the screen's start (SCR GET LOCATION &BC0B). */
 static unsigned char font[96][8];       /* the characters from the blank on, copied from the ROM */
-static unsigned char have_font;
 static unsigned char *to;               /* for the assembler routines */
 static unsigned char *from;
 static unsigned char base;
@@ -169,6 +171,14 @@ static void draw_char(void) __naked     /* the 8 bytes at from to the screen at 
     __endasm;
 }
 
+void rp_shape(char code, const unsigned char *bits)
+{
+    unsigned char i, *f = font[code - 32];
+
+    for (i = 0; i < 8; ++i)
+        f[i] = bits[i];
+}
+
 void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char width)
 {
     unsigned int at;
@@ -178,10 +188,6 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
         return;
     if (width > RP_COLS - col)
         width = RP_COLS - col;
-    if (!have_font) {
-        copy_font();
-        have_font = 1;
-    }
     get_location();
     at = offset + row * 80 + col * 2;
     for (; width; --width) {

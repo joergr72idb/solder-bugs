@@ -9,9 +9,9 @@ Every 8 bugs it gets faster, up to level 8.
 **Joystick**, or **Left / Right** (or **A / D**) and **Space**. Fire or Space starts, Esc ends
 (C64: RUN/STOP, ZX Spectrum: CAPS SHIFT + 1).
 
-![The game on all nine machines](docs/colours.png)
+![The game on all nine machines](docs/machines.png)
 
-This is step 2: colours. Sound and own characters are to follow. Bugs and iron are plain characters.
+This is step 3: text, colours, own characters. Sound is to follow.
 
 ## Build and run
 
@@ -23,13 +23,18 @@ Machines: `atari-xl`, `c64`, `apple2`, `cpc`, `zx-spectrum`, `atari-st`, `ql`, `
 With the Retro Workbench: open this folder, then **Verify all target machines**.
 
 The game is `core/main.c`; `platforms/<machine>/platform.c` is the machine's layer from its kit.
-They differ from the kits in one call, `rp_colour`: the colour of the text that follows, on black. Each
-machine shows the nearest it has:
+They differ from the kits in two calls:
 
-- C64, ZX Spectrum, Atari ST, PC, Amiga: all six colours.
-- CPC (mode 1) and QL (mode 4): white, a warm and a green one.
-- Atari XL: white only, until it gets own characters (its text mode has one hue for the whole screen).
-- Apple II: no colours in the text mode; red and magenta are inverse.
+- `rp_colour`: the colour of the text that follows, on black.
+- `rp_shape`: a character looks like this 8 x 8 picture from now on. The pictures are in `core/main.c`.
+
+Each machine shows what it can:
+
+- C64, ZX Spectrum, Atari ST, Amiga: pictures in all six colours (ST with a monochrome monitor: black on white).
+- CPC (mode 1) and QL (mode 4): pictures in white, a warm and a green colour.
+- Atari XL: pictures in four colours with double-width pixels (ANTIC mode 4); text is white.
+- PC with CGA: six colours; signs of the PC's own character set instead of the pictures.
+- Apple II: plain characters, red and magenta are inverse.
 
 Two more changes were for speed: the Amiga's layer opens a screen of its own instead of the shell window,
 and the CPC's writes fixed text straight into the screen memory.

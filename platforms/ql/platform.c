@@ -56,6 +56,7 @@ unsigned char rp_init(void)
     start_clock();
     con = (chanid_t)fgetchid(stdout);
     sd_curs(con, -1);                   /* no cursor */
+    sd_setsz(con, -1, 1, 0);            /* characters 8 pixels apart, not 6: a byte of the screen memory */
     sd_clear(con, -1);
     return RP_OK | RP_NO_NETWORK;       /* no network calls in this start; the n1_ driver adds them */
 }
@@ -107,16 +108,43 @@ unsigned char rp_wait_key(void)
     return key_code((unsigned char)c);
 }
 
+/* Own characters go straight into the screen memory (QDOS's fonts are only 5 pixels wide). Mode 4: 128
+   bytes a line from $20000, for 8 pixels a byte with the green and one with the red bits. */
+static const unsigned char *shapes[128];
+static unsigned char ink = 7;
+
+void rp_shape(char code, const unsigned char *bits)
+{
+    shapes[code & 0x7F] = bits;
+}
+
+static void draw_shape(unsigned char row, unsigned char col, const unsigned char *bits)
+{
+    static const unsigned char from[10] = { 0, 1, 2, 3, 3, 4, 4, 5, 6, 7 };     /* a row has 10 lines */
+    unsigned char *p = (unsigned char *)0x20000 + (long)(_condetails.y_origin + row * 10) * 128
+                       + (_condetails.x_origin / 8 + col) * 2;
+    unsigned char y, b;
+
+    for (y = 0; y < 10; ++y) {
+        b = bits ? bits[from[y]] : 0;
+        p[0] = ink & 4 ? b : 0;
+        p[1] = ink & 2 ? b : 0;
+        p += 128;
+    }
+}
+
 void rp_colour(unsigned char c)         /* mode 4 has black, red (2), green (4) and white (7) */
 {
     static const char inks[6] = { 7, 2, 4, 7, 4, 2 };
 
-    sd_setin(con, -1, inks[c]);
+    ink = inks[c];
+    sd_setin(con, -1, ink);
 }
 
 void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char width)
 {
     char line[RP_COLS];
+    const char *t;
     QLRECT_t r;
     unsigned char i;
 
@@ -124,6 +152,16 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
         return;
     if (width > RP_COLS - col)
         width = RP_COLS - col;
+    for (t = s; *t == ' '; ++t)
+        ;
+    if (!*t || shapes[*t & 0x7F]) {     /* only blanks, or own characters */
+        for (; width; --width, ++col) {
+            draw_shape(row, col, *s ? shapes[*s & 0x7F] : 0);
+            if (*s)
+                ++s;
+        }
+        return;
+    }
     for (i = 0; i < width; ++i)
         line[i] = *s ? *s++ : ' ';
     sd_chenq(con, -1, &r);              /* where the cursor is, in characters */

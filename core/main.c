@@ -1,7 +1,7 @@
 /* SOLDER BUGS - a small shooter for nine machines. Bugs fall onto the workbench; the soldering iron
  * at the bottom shoots drops of solder at them. A bug that gets through costs a life.
  *
- * Step 1: plain text, only the calls of retro_platform.h. Everything moves in character cells on a
+ * Only the calls of retro_platform.h. Everything moves in character cells on a
  * field of 30 x 24, in the middle of wider screens.
  *
  *   row 0        score, bugs per level, lives
@@ -21,7 +21,28 @@
 #define DROPS     2
 #define PER_LEVEL 8                     /* so many bugs hit: one level up */
 
-static const char *const looks[3] = { "<%>", ")#(", "=O=" };
+/* The pictures, 8 x 8 each: the bugs are three characters wide. Characters that no other text of the game
+   uses, and that look a little like the picture where a machine cannot change them. */
+struct shape { char code; unsigned char colour; unsigned char bits[8]; };
+#define SHAPES 14
+static const struct shape shapes[SHAPES] = {
+    { '<', RP_GREEN, { 0x30, 0x0C, 0x03, 0xF3, 0x0F, 0xF3, 0x0C, 0x30 } },
+    { '%', RP_GREEN, { 0x00, 0xFF, 0xFF, 0x3C, 0xFF, 0xFF, 0xFF, 0x00 } },
+    { '>', RP_GREEN, { 0x0C, 0x30, 0xC0, 0xCF, 0xF0, 0xCF, 0x30, 0x0C } },
+    { ')', RP_MAGENTA, { 0xC3, 0x30, 0x0F, 0xF3, 0x03, 0x0F, 0x30, 0xC3 } },
+    { '#', RP_MAGENTA, { 0x00, 0xFF, 0xFF, 0x3C, 0xFF, 0xFF, 0xFF, 0x00 } },
+    { '(', RP_MAGENTA, { 0xC3, 0x0C, 0xF0, 0xCF, 0xC0, 0xF0, 0x0C, 0xC3 } },
+    { '[', RP_CYAN, { 0x00, 0x3F, 0xFF, 0xFF, 0x3F, 0x0F, 0x0C, 0x30 } },
+    { '*', RP_CYAN, { 0xFF, 0xFF, 0x3C, 0xFF, 0x3C, 0xFF, 0x3C, 0x00 } },
+    { ']', RP_CYAN, { 0x00, 0xFC, 0xFF, 0xFF, 0xFC, 0xF0, 0x30, 0x0C } },
+    { '\'', RP_YELLOW, { 0x18, 0x18, 0x3C, 0x3C, 0x7E, 0x7E, 0x3C, 0x00 } },
+    { '^', RP_RED, { 0x18, 0x18, 0x18, 0x18, 0x3C, 0x3C, 0x7E, 0x7E } },
+    { '+', RP_CYAN, { 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00 } },
+    { '&', RP_CYAN, { 0xFF, 0xFF, 0xC3, 0xFF, 0xC3, 0xFF, 0xFF, 0x3C } },
+    { '=', RP_WHITE, { 0xFF, 0xFF, 0x00, 0xF3, 0xFF, 0x00, 0xCF, 0xFF } }
+};
+
+static const char *const looks[3] = { "<%>", ")#(", "[*]" };
 static const unsigned char colours[3] = { RP_GREEN, RP_MAGENTA, RP_CYAN };
 static const unsigned char fall_steps[8] = { 6, 5, 5, 4, 4, 3, 3, 2 };   /* steps per row, by level */
 
@@ -80,7 +101,7 @@ static void status(void)
 
 static void show_iron(void)             /* one blank on each side wipes the old place */
 {
-    static char tip[] = "  !  ", grip[] = " [H] ";
+    static char tip[] = "  ^  ", grip[] = " +&+ ";
     unsigned char from = iron ? 0 : 1, width = 5 - from;
 
     if (iron == WIDTH - 3)
@@ -182,7 +203,7 @@ static void lose_life(void)
     unsigned char i;
 
     rp_colour(RP_RED);
-    put(BENCH, 0, "**** A BUG IN THE WORKS ! ****", WIDTH);
+    put(BENCH, 0, "!!!! A BUG IN THE WORKS ! !!!!", WIDTH);
     --lives;
     status();
     pause(8);
@@ -312,6 +333,10 @@ int main(void)
     unsigned char i;
 
     rp_init();
+    for (i = 0; i < SHAPES; ++i) {
+        rp_colour(shapes[i].colour);
+        rp_shape(shapes[i].code, shapes[i].bits);
+    }
     rp_clear();
     rp_colour(RP_RED);
     put(2, 9, "SOLDER BUGS", 11);
@@ -325,12 +350,12 @@ int main(void)
     rp_colour(RP_YELLOW);
     put(13, 14, "'", 1);
     rp_colour(RP_RED);
-    put(14, 13, " ! ", 3);
+    put(14, 13, " ^ ", 3);
     rp_colour(RP_CYAN);
-    put(15, 13, "[H]", 3);
+    put(15, 13, "+&+", 3);
     rp_colour(RP_WHITE);
     put(17, 3, "JOYSTICK, OR LEFT AND RIGHT", 27);
-    put(18, 3, "(OR A AND D) AND SPACE", 22);
+    put(18, 3, "OR A AND D, AND SPACE", 21);
     put(21, 3, "FIRE OR SPACE STARTS", 20);
     for (;;) {
         wait_start();

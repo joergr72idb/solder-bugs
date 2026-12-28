@@ -138,6 +138,14 @@ void rp_clear(void)
     cur_row = cur_col = 0;
 }
 
+void rp_shape(char code, const unsigned char *bits)
+{
+    short y;
+
+    for (y = 0; y < 8; ++y)
+        glyphs[(UBYTE)code][y] = bits[y];
+}
+
 void rp_colour(unsigned char c)
 {
     pen = c + 1;

@@ -54,9 +54,21 @@ unsigned char rp_init(void)
     return RP_OK | RP_NO_NETWORK;       /* no network calls in this start; fujinet-lib adds them */
 }
 
+static void cursor(unsigned int lines);
+
 void rp_exit(void)
 {
+    cursor(0x0607);
     restore();                          /* the keyboard; DOS goes on in the same text mode */
+}
+
+static void cursor(unsigned int lines)  /* first and last line; bit 13: none */
+{
+    union REGS r;
+
+    r.h.ah = 0x01;
+    r.w.cx = lines;
+    int86(0x10, &r, &r);
 }
 
 void rp_clear(void)
@@ -66,6 +78,7 @@ void rp_clear(void)
     r.h.ah = 0x00;
     r.h.al = 0x03;                      /* 80x25 colour text: also clears the screen */
     int86(0x10, &r, &r);
+    cursor(0x2000);
 }
 
 void rp_print(const char *s)
@@ -125,17 +138,35 @@ void rp_colour(unsigned char c)
     attribute = attributes[c];
 }
 
+/* CGA's characters are in a ROM: the pictures become signs of the PC's own character set (code page 437)
+   that suit this game */
+static unsigned char signs[128];
+
+void rp_shape(char code, const unsigned char *bits)
+{
+    static const char from[] = "<%>)#([*]'^+&=";
+    static const unsigned char to[] = { 0x11, 0x02, 0x10, ')', 0x0F, '(', 0xAE, 0x08, 0xAF, 0x07, 0x1E, 0xFE, 0xDB, 0xB1 };
+    unsigned char i;
+
+    (void)bits;
+    for (i = 0; from[i]; ++i)
+        if (from[i] == code)
+            signs[code] = to[i];
+}
+
 /* straight into the screen memory: no cursor, no scrolling */
 void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char width)
 {
     unsigned int seg = *(unsigned int __far *)MK_FP(0x40, 0x63) == 0x3B4 ? 0xB000 : 0xB800;
     unsigned char __far *p;
+    unsigned char c;
 
     if (row >= RP_ROWS)
         return;
     p = MK_FP(seg, ((unsigned int)row * RP_COLS + col) * 2);
     for (; width && col < RP_COLS; --width, ++col) {
-        *p++ = *s ? *s++ : ' ';
+        c = *s ? *s++ : ' ';
+        *p++ = c < 128 && signs[c] ? signs[c] : c;
         *p++ = attribute;
     }
 }

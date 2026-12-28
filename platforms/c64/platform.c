@@ -5,10 +5,32 @@
 
 #define SCREEN  ((unsigned char *)0x0400)
 #define COLOURS ((unsigned char *)0xD800)
+#define CHARS   ((unsigned char *)0x3800)       /* the characters in RAM; the Makefile keeps the program below */
+#define VIC_MEM (*(unsigned char *)0xD018)
+#define CPU_PORT (*(unsigned char *)0x01)
+
+static void copy_chars(void)            /* the upper/lower case set: at $D800 when bit 2 of $01 is 0 */
+{
+    __asm__("sei");                     /* no interrupts while the I/O chips are switched away */
+    CPU_PORT &= ~4;
+    memcpy(CHARS, (unsigned char *)0xD800, 2048);
+    CPU_PORT |= 4;
+    __asm__("cli");
+}
+
+void rp_shape(char code, const unsigned char *bits)
+{
+    unsigned char c = code;             /* PETSCII -> screen code */
+
+    if (c >= 0x40)
+        c = c >= 0xC0 ? c - 0x80 : c - 0x40;
+    memcpy(CHARS + ((unsigned int)c << 3), bits, 8);
+}
 
 unsigned char rp_init(void)
 {
-    *(unsigned char *)0xD018 = 0x17;    /* VIC: the upper/lower case set, so that cc65's PETSCII */
+    copy_chars();
+    VIC_MEM = 0x1E;                     /* screen at $0400, characters at $3800: so cc65's PETSCII */
     bgcolor(COLOR_BLACK);               /* literals show as written */
     bordercolor(COLOR_BLACK);
     textcolor(COLOR_WHITE);
@@ -18,6 +40,7 @@ unsigned char rp_init(void)
 
 void rp_exit(void)
 {
+    VIC_MEM = 0x17;                     /* the ROM's characters */
     bgcolor(COLOR_BLUE);                /* BASIC works in the upper/lower case set */
     bordercolor(COLOR_LIGHTBLUE);
     textcolor(COLOR_WHITE);

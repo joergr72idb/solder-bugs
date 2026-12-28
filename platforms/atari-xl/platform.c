@@ -5,19 +5,110 @@
 #include <string.h>
 #include "retro_platform.h"
 
-/* The text mode has one hue for the whole screen: white on black until there are own characters */
-void rp_colour(unsigned char c)
+/* The text mode (ANTIC 2) has one hue for the whole screen. Own characters are shown in ANTIC 4: just as
+ * many characters of 8 lines from the same memory, but 4 double pixels wide, 2 bits each for black or one
+ * of 3 colours, and characters + 128 have COLPF3 for COLPF2 (Das ATARI Profibuch p.105). So rp_text
+ * changes the mode of a row in the display list to what it writes there. COLPF2 is the background in
+ * ANTIC 2 and a colour in ANTIC 4: a display list interrupt at the end of every row sets it for the next
+ * one. It has less than one line's time for that, so it takes the colour straight from a table by VCOUNT.
+ * Empty rows are ANTIC 4, so that there are few changes. Row 0 is always text. */
+static unsigned char fields[128];
+#define FIELD(row) fields[15 + 4 * (row)]       /* VCOUNT (lines / 2) in the last line of the row above */
+static unsigned char font_space[2047];  /* the font must start at a multiple of 1024 */
+static unsigned char *font;
+static unsigned char shaped[128];       /* 0 = ordinary, 1 = own, $81 = own with COLPF3 */
+static unsigned char colour;
+static unsigned char old_x;
+static unsigned char dli[] = {
+    0x48,                               /* PHA */
+    0x8E, 0, 0,                         /* STX old_x */
+    0xAE, 0x0B, 0xD4,                   /* LDX VCOUNT */
+    0xBD, 0, 0,                         /* LDA fields,X: the next row's */
+    0x8D, 0x0A, 0xD4,                   /* STA WSYNC: wait for the end of the line */
+    0x8D, 0x18, 0xD0,                   /* STA COLPF2 */
+    0xAE, 0, 0,                         /* LDX old_x */
+    0x68, 0x40                          /* PLA, RTI */
+};
+#define VDSLST  (*(unsigned char **)0x200)
+#define DLIST   (*(unsigned char **)0x230)      /* SDLSTL: the display list */
+#define CHBAS   (*(unsigned char *)0x2F4)       /* the font's page */
+#define NMIEN   (*(unsigned char *)0xD40E)
+#define CYAN    0x9A
+
+static void row_mode(unsigned char row, unsigned char mode)     /* 2 or 4; 3 x 8 blank lines and row 0 */
+{                                                               /* with an address come first in the list */
+    DLIST[row + 5] = row < 23 ? mode | 0x80 : mode;
+    FIELD(row) = mode == 4 ? CYAN : 0;
+}
+
+static void empty_rows(void)
 {
-    (void)c;
+    unsigned char i;
+
+    for (i = 1; i < 24; ++i)
+        row_mode(i, 4);
+}
+
+static void screen_on(void)
+{
+
+    font = (unsigned char *)(((unsigned int)font_space + 1023) & 0xFC00);
+    memcpy(font, (unsigned char *)0xE000, 1024);
+    CHBAS = (unsigned int)font >> 8;
+    *(unsigned int *)(dli + 2) = *(unsigned int *)(dli + 17) = (unsigned int)&old_x;
+    *(unsigned int *)(dli + 8) = (unsigned int)fields;
+    VDSLST = dli;
+    empty_rows();
+    DLIST[3] |= 0x80;
+    OS.color0 = 0xC8;                   /* ANTIC 4: green */
+    OS.color1 = 0x1E;                   /* yellow; ANTIC 2 takes only its brightness for the text */
+    OS.color2 = 0;                      /* the background of row 0 */
+    OS.color3 = 0x48;                   /* pink for red and magenta */
+    OS.color4 = 0;                      /* the border */
+    NMIEN = 0xC0;
+}
+
+static void screen_off(void)            /* everything as the OS had it */
+{
+    unsigned char i;
+
+    NMIEN = 0x40;
+    for (i = 1; i < 24; ++i)
+        DLIST[i + 5] = 2;
+    DLIST[3] &= 0x7F;
+    CHBAS = 0xE0;
+    OS.color0 = 0x28;
+    OS.color1 = 0xCA;
+    OS.color2 = 0x94;
+    OS.color3 = 0x46;
+}
+
+void rp_colour(unsigned char c)         /* for rp_shape; ordinary text is always white */
+{
+    colour = c;
+}
+
+void rp_shape(char code, const unsigned char *bits)
+{
+    static const unsigned char values[6] = { 2, 3, 1, 2, 3, 3 };        /* RP_WHITE ... RP_MAGENTA */
+    unsigned char *f = font + ((unsigned int)(code - 32) << 3);
+    unsigned char y, m, b, v;
+
+    v = values[colour] * 0x55;          /* the 2 bits for all 4 pixels */
+    for (y = 0; y < 8; ++y) {
+        b = bits[y];
+        m = (b | b << 1) & 0xAA;        /* a pair is set when one of its pixels is */
+        m |= m >> 1;
+        f[y] = m & v;
+    }
+    shaped[code] = colour == RP_RED || colour == RP_MAGENTA ? 0x81 : 1;
 }
 
 unsigned char rp_init(void)
 {
     clrscr();
     cursor(0);
-    OS.color1 = 0x0E;                   /* bright characters */
-    OS.color2 = 0;                      /* on black */
-    OS.color4 = 0;                      /* the border */
+    screen_on();
     return RP_OK | RP_NO_NETWORK;       /* no network calls in this start; fujinet-lib adds them */
 }
 
@@ -25,14 +116,14 @@ void rp_exit(void)
 {
     /* Without a DOS there is nothing to go back to: wait for a key, so that the last screen stays
        readable, before the program ends. */
-    OS.color1 = 0xCA;                   /* the OS's own colours */
-    OS.color2 = 0x94;
+    screen_off();
     cputs("\r\n(A KEY ENDS THE PROGRAM)");
     cgetc();
 }
 
 void rp_clear(void)
 {
+    empty_rows();
     clrscr();
 }
 
@@ -66,6 +157,8 @@ static void next_line(void)
 void rp_print(const char *s)
 {
     for (; *s; ++s) {
+        if (wherey())
+            row_mode(wherey(), 2);
         if (*s == '\n')
             next_line();
         else if (wherex() == 39 && wherey() >= 23) {
@@ -110,8 +203,16 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
 
     if (row < RP_ROWS) {
         gotoxy(col, row);
+        for (; *s == ' ' && width && col < RP_COLS; --width, ++col, ++s)
+            cputc(' ');
+        if (*s && row)
+            row_mode(row, shaped[*s] ? 4 : 2);
         for (; width && col < RP_COLS; --width, ++col)
-            cputc(*s ? *s++ : ' ');     /* after the last cell cc65's cursor wraps, nothing scrolls */
+            if (*s) {
+                cputc(*s | (shaped[*s] & 0x80));
+                ++s;
+            } else
+                cputc(' ');             /* after the last cell cc65's cursor wraps, nothing scrolls */
         gotoxy(x, y);
     }
 }
