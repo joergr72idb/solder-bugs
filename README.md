@@ -101,7 +101,8 @@ and their pitch measured.
 
 Online scores (2026-12-29), in the emulators: all nine sent a score and showed the list, and a second game after it
 ran without a late step. With the server off all nine said so and went on, with a silent server too (not tried on
-the PC). The three letters with the stick: Atari XL and C64. On a real machine they are not tested yet.
+the PC). The three letters with the stick: Atari XL and C64. On real machines
+(2026-12-29): an Atari XL and a C64, each with a FujiNet, sent their scores to the same list.
 
 ## Licence
 
