@@ -52,9 +52,19 @@ And each one sounds as it can:
 Two more changes were for speed: the Amiga's layer opens a screen of its own instead of the shell window,
 and the CPC's writes fixed text straight into the screen memory.
 
+## No tap is lost
+
+A step of the game takes 1/10 s, a quick tap on the fire button less. So the game looks at the stick, the button
+and the keys in every frame while it waits for the next step, and remembers a new press. On the Atari XL a
+deferred vertical blank interrupt also does that while the program is drawing, and a held key repeats
+after 5 frames instead of 40, so the iron moves smoothly.
+
+40 ms taps in the emulators, before and after: Atari XL 3 and now 12 of 12 shots, 3 and now 10 of 10 moves;
+C64 5 and now 12 shots, 4 and now 10 moves.
+
 ## Tested
 
-In emulators only (2026-12-28), not yet on real machines, and the joystick not at all (keys only).
+In emulators only (2026-12-28), not yet on real machines, and the joystick only on the Atari XL and the C64.
 A robot player ran 250 steps at the top level with sound, wanted: 10 steps a second. No step
 came late on any machine (Apple II: measured less precisely). The tones were recorded from all nine emulators
 and their pitch measured; nobody has listened to them yet.

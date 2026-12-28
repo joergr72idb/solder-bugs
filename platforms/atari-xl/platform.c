@@ -104,10 +104,80 @@ void rp_shape(char code, const unsigned char *bits)
     shaped[code] = colour == RP_RED || colour == RP_MAGENTA ? 0x81 : 1;
 }
 
+/* The stick and the fire button are read in every vertical blank too (a deferred VBI, after the OS's own):
+ * it remembers a new press until rp_stick or rp_fire asks, so a short tap is not lost while the program is busy.
+ * The OS leaves the deferred VBI out while the serial bus is busy (Profibuch p.94). */
+static volatile unsigned char stick_tap, fire_tap;
+static unsigned char stick_was, fire_was = 1;
+static unsigned char vbi[] = {
+    0xAD, 0x00, 0xD3,                   /*  0 LDA PORTA */
+    0x49, 0x0F,                         /*  3 EOR #15: 1 = pressed */
+    0x29, 0x0F,                         /*  5 AND #15 */
+    0xCD, 0, 0,                         /*  7 CMP stick_was */
+    0xF0, 0x09,                         /* 10 BEQ to 21: nothing new */
+    0x8D, 0, 0,                         /* 12 STA stick_was */
+    0xAA,                               /* 15 TAX: let go? */
+    0xF0, 0x03,                         /* 16 BEQ to 21 */
+    0x8D, 0, 0,                         /* 18 STA stick_tap */
+    0xAD, 0x10, 0xD0,                   /* 21 LDA TRIG0: 0 = pressed */
+    0xCD, 0, 0,                         /* 24 CMP fire_was */
+    0xF0, 0x0A,                         /* 27 BEQ to 39 */
+    0x8D, 0, 0,                         /* 29 STA fire_was */
+    0xAA,                               /* 32 TAX */
+    0xD0, 0x04,                         /* 33 BNE to 39 */
+    0xE8,                               /* 35 INX: 1 */
+    0x8E, 0, 0,                         /* 36 STX fire_tap */
+    0x4C, 0x62, 0xE4                    /* 39 JMP XITVBV */
+};
+#define VVBLKD  (*(void **)0x224)
+#define SRTIMR  (*(unsigned char *)0x22B)
+#define KRPDEL  (*(unsigned char *)0x2D9)
+#define KEYREP  (*(unsigned char *)0x2DA)
+#define NOCLIK  (*(unsigned char *)0x2DB)
+static void *old_vbi;
+static unsigned char old_delay, old_repeat, old_click;
+static unsigned char vbi_lo, vbi_hi;
+
+static void set_vbi(void *routine)      /* SETVBV, so that no VBI comes between the two bytes (Profibuch p.114) */
+{
+    vbi_lo = (unsigned int)routine;
+    vbi_hi = (unsigned int)routine >> 8;
+    __asm__("ldy %v", vbi_lo);
+    __asm__("ldx %v", vbi_hi);
+    __asm__("lda #7");
+    __asm__("jsr $E45C");
+}
+
+static void input_on(void)
+{
+    *(unsigned int *)(vbi + 8) = *(unsigned int *)(vbi + 13) = (unsigned int)&stick_was;
+    *(unsigned int *)(vbi + 19) = (unsigned int)&stick_tap;
+    *(unsigned int *)(vbi + 25) = *(unsigned int *)(vbi + 30) = (unsigned int)&fire_was;
+    *(unsigned int *)(vbi + 37) = (unsigned int)&fire_tap;
+    old_vbi = VVBLKD;
+    set_vbi(vbi);
+    old_delay = KRPDEL;                 /* the OS's VBI repeats a held key: after 5 frames instead of */
+    old_repeat = KEYREP;                /* 40, then every 3 (Profibuch p.39, 144), and without clicks */
+    old_click = NOCLIK;
+    KRPDEL = 5;
+    KEYREP = 3;
+    NOCLIK = 255;
+}
+
+static void input_off(void)
+{
+    set_vbi(old_vbi);
+    SRTIMR = KRPDEL = old_delay;        /* a key still held must not repeat into the next question */
+    KEYREP = old_repeat;
+    NOCLIK = old_click;
+    OS.ch = 255;
+}
+
 unsigned char rp_init(void)
 {
     clrscr();
     cursor(0);
+    input_on();
     screen_on();
     return RP_OK | RP_NO_NETWORK;       /* no network calls in this start; fujinet-lib adds them */
 }
@@ -117,6 +187,7 @@ void rp_exit(void)
     /* Without a DOS there is nothing to go back to: wait for a key, so that the last screen stays
        readable, before the program ends. */
     screen_off();
+    input_off();
     cputs("\r\n(A KEY ENDS THE PROGRAM)");
     cgetc();
 }
@@ -264,10 +335,14 @@ unsigned int rp_clock(void)
 }
 
 /* joystick in port 1, read from the hardware: the OS does not copy it to STICK0/STRIG0 while the
-   serial bus (disk, FujiNet) is busy */
+   serial bus (disk, FujiNet) is busy; or else the last tap that the VBI saw */
 unsigned char rp_stick(void)
 {
-    unsigned char j = ~PIA.porta;
+    unsigned char j = ~PIA.porta & 15;
+
+    if (!j)
+        j = stick_tap;
+    stick_tap = 0;
 
     OS.atract = 0;                      /* the OS's screen saver counts keys only, not the stick */
     if (j & 1) return RP_KEY_UP;
@@ -279,5 +354,8 @@ unsigned char rp_stick(void)
 
 unsigned char rp_fire(void)
 {
-    return GTIA_READ.trig0 == 0;
+    unsigned char f = fire_tap;
+
+    fire_tap = 0;
+    return f || GTIA_READ.trig0 == 0;
 }

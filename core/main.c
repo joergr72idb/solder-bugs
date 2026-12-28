@@ -156,24 +156,34 @@ static void show_iron(void)             /* one blank on each side wipes the old 
     put(TIP_ROW + 1, iron + from - 1, grip + from, width);
 }
 
-static void read_player(void)
-{
-    unsigned char k, s = rp_stick();
+#define KEY_A 65                        /* rp_key gives ASCII, but cc65 makes 'A' PETSCII for the C64 */
+#define KEY_D 68
 
-    move = 0;
-    fire = rp_fire();
-    if (s || fire)
+/* What the player wants in the next step. step = 0: called in every frame of the waiting time, so that a tap
+   between two steps is not lost; only a new press counts there, so that one tap is not two moves. */
+static void read_player(unsigned char step)
+{
+    static unsigned char old_stick, old_fire;
+    unsigned char k, s = old_stick, f = rp_fire();
+
+    if (step || !note)                  /* Apple II: the stick takes too long next to a sound */
+        s = rp_stick();
+    if (s || f)
         stick_used = 1;
-    if (s == RP_KEY_LEFT || s == RP_KEY_RIGHT)
+    if (f && (step || !old_fire))
+        fire = 1;
+    if ((s == RP_KEY_LEFT || s == RP_KEY_RIGHT) && (step || s != old_stick))
         move = s;
+    old_stick = s;
+    old_fire = f;
     while ((k = rp_key()) != RP_KEY_NONE) {
         if (k == RP_KEY_ESC)
             quit = 1;
         if (stick_used)
             continue;
-        if (k == RP_KEY_LEFT || k == 'A')
+        if (k == RP_KEY_LEFT || k == KEY_A)
             move = RP_KEY_LEFT;
-        else if (k == RP_KEY_RIGHT || k == 'D')
+        else if (k == RP_KEY_RIGHT || k == KEY_D)
             move = RP_KEY_RIGHT;
         else if (k == ' ')
             fire = 1;
@@ -182,8 +192,15 @@ static void read_player(void)
 
 static void next_step(void)             /* waits until the next step is due */
 {
-    while ((unsigned int)(rp_clock() - last) < STEP)
+    static unsigned int seen;
+
+    while ((unsigned int)(rp_clock() - last) < STEP) {
         hear();
+        if (rp_clock() != seen) {
+            seen = rp_clock();
+            read_player(0);
+        }
+    }
     last += STEP;
     if ((unsigned int)(rp_clock() - last) >= 2 * STEP)
         last = rp_clock();              /* too slow, or somebody paused: don't race to catch up */
@@ -194,6 +211,7 @@ static void pause(unsigned char steps)
     last = rp_clock();
     while (steps--)
         next_step();
+    move = fire = 0;                    /* pressed too early */
 }
 
 static void wait_start(void)            /* fire, SPACE or RETURN; ESC quits */
@@ -345,10 +363,11 @@ static void play(void)
     show_iron();
     new_bug();
     sound(snd_start);
+    move = fire = 0;
     last = rp_clock();
     while (lives && !quit) {
         next_step();
-        read_player();
+        read_player(1);
         if (move == RP_KEY_LEFT && iron) {
             --iron;
             show_iron();
@@ -369,6 +388,7 @@ static void play(void)
                         sound(snd_shot);
                     break;
                 }
+        move = fire = 0;
         if (++fall >= fall_steps[level]) {
             fall = 0;
             move_bugs();
