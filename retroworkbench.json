@@ -1,0 +1,91 @@
+{
+  "retroworkbench": "0.1",
+  "name": "Solder Bugs",
+  "shot": {
+    "ms": 15000,
+    "keys": ""
+  },
+  "machines": {
+    "atari-xl": {
+      "dir": "platforms/atari-xl",
+      "build": "make",
+      "program": "platforms/atari-xl/bugs.xex",
+      "shot": {
+        "ms": 15000,
+        "keys": "wait 9000ms; key SPACE; wait 2500ms; type DDDD; key SPACE; wait 900ms"
+      }
+    },
+    "c64": {
+      "dir": "platforms/c64",
+      "build": "make",
+      "program": "platforms/c64/bugs.prg",
+      "shot": {
+        "ms": 20000,
+        "keys": "wait 14000ms; key SPACE; wait 2500ms; type DDDD; key SPACE; wait 900ms"
+      }
+    },
+    "apple2": {
+      "dir": "platforms/apple2",
+      "build": "make",
+      "program": "platforms/apple2/bugs.po",
+      "shot": {
+        "ms": 18000,
+        "keys": "wait 12000ms; key SPACE; wait 2500ms; type DDDD; key SPACE; wait 900ms"
+      }
+    },
+    "cpc": {
+      "dir": "platforms/cpc",
+      "build": "make",
+      "program": "platforms/cpc/BUGS.BIN",
+      "shot": {
+        "ms": 15000,
+        "keys": "wait 9000ms; key SPACE; wait 2500ms; type DDDD; key SPACE; wait 900ms"
+      }
+    },
+    "zx-spectrum": {
+      "dir": "platforms/zx-spectrum",
+      "build": "make",
+      "program": "platforms/zx-spectrum/bugs.tap",
+      "shot": {
+        "ms": 8000,
+        "keys": "wait 2500ms; key SPACE; wait 2500ms; type DDDD; key SPACE; wait 900ms"
+      }
+    },
+    "atari-st": {
+      "dir": "platforms/atari-st",
+      "build": "make",
+      "program": "platforms/atari-st/build/BUGS.TOS",
+      "shot": {
+        "ms": 15000,
+        "keys": "wait 9000ms; key SPACE; wait 2500ms; type DDDD; key SPACE; wait 900ms"
+      }
+    },
+    "ql": {
+      "dir": "platforms/ql",
+      "build": "make",
+      "program": "platforms/ql/build/ql/bugs",
+      "shot": {
+        "ms": 15000,
+        "keys": "wait 9000ms; key SPACE; wait 2500ms; type DDDD; key SPACE; wait 900ms"
+      }
+    },
+    "pc": {
+      "dir": "platforms/pc",
+      "build": "make",
+      "program": "platforms/pc/bugs.img",
+      "shot": {
+        "ms": 1000,
+        "keys": "wait 3000ms; key SPACE; wait 2500ms; type DDDD; key SPACE; wait 900ms"
+      }
+    },
+    "amiga": {
+      "dir": "platforms/amiga",
+      "build": "make",
+      "program": "platforms/amiga/build/bugs",
+      "shot": {
+        "ms": 26000,
+        "keys": "wait 18500ms; key SPACE; wait 2500ms; type DDDD; key SPACE; wait 900ms"
+      }
+    }
+  }
+}
