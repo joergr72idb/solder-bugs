@@ -1,2 +1,5 @@
 .retroworkbench/
 build/
+scores.local
+server/scores.json
+server/scores.json.new

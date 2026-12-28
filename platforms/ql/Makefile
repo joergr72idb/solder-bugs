@@ -22,8 +22,13 @@ export PATH := $(DEV)/opt/xtc68/bin:$(PATH)
 SHOT_MS ?= 20000
 KEYS    ?=
 
+include $(TOP)/scores.mk
+ifneq ($(SCORES),)
+NET     := net/network.c
+NETINC  := -Inet
+endif
 CORE    := $(wildcard ../../core/*.c)
-HDRS    := $(wildcard ../../core/*.h) platform.h
+HDRS    := $(wildcard ../../core/*.h) platform.h build/scores_host.h
 PROG    := build/ql/$(NAME)
 
 .PHONY: all run shot disk program clean
@@ -32,14 +37,31 @@ all: $(PROG)
 
 $(PROG): $(CORE) platform.c $(HDRS)
 	mkdir -p build/ql
-	$(QCC) -O -ms -I. -I../../core -o $@ $(CORE) platform.c
+	$(QCC) -O -ms -I. -Ibuild -I../../core $(NETINC) -o $@ $(CORE) platform.c $(NET)
 
+ifneq ($(SCORES),)
+# with the online scores: fujinet-ql's driver, FujiNet-PC on the QL's second serial port
+FNQL    ?= $(firstword $(wildcard $(TOP)/devkits/fujinet-ql $(abspath $(TOP)/../fujinet-ql)))
+FRAMES  ?= $(shell echo $$(( ($(SHOT_MS) * 50 + 500) / 1000 )))
+netdisk: $(PROG)
+	$(MAKE) -s -C $(FNQL) ql
+	cp $(FNQL)/build/ql/fndrv_bin $(FNQL)/build/ql/fnsrv $(FNQL)/build/ql/fnsrvp build/ql/
+.PHONY: netdisk
+
+run: netdisk
+	SOUND=4 RUN=1 TEST=quest PROG=$(NAME) QLDIR=$(CURDIR)/build/ql $(FNQL)/tools/test.sh
+
+shot: netdisk
+	TEST=quest PROG=$(NAME) QLDIR=$(CURDIR)/build/ql FRAMES=$(FRAMES) QUEST_KEYS='$(KEYS)' $(FNQL)/tools/test.sh
+	cp $(FNQL)/build/shot.png $(DEV)/build/shot.txt build/
+else
 run: $(PROG)
 	SOUND=4 $(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/$(PROG)
 
 shot: $(PROG)
 	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/$(PROG) SHOT_MS=$(SHOT_MS) KEYS='$(KEYS)'
 	mkdir -p build && cp $(DEV)/build/shot.png $(DEV)/build/shot.txt build/
+endif
 
 disk: $(PROG)
 	$(MAKE) -C $(DEV) disk PROGRAM=$(CURDIR)/$(PROG) IMAGE=$(CURDIR)/$(NAME).img

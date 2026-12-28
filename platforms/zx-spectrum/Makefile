@@ -23,12 +23,19 @@ export ZCCCFG := $(DEV)/opt/z88dk/lib/config/
 SHOT_MS ?= 6000
 KEYS    ?=
 
-ZCC     := $(DEV)/opt/z88dk/bin/zcc +zx -vn -O2 -I$(CURDIR) -I$(abspath ../../core)
+ZCC     := $(DEV)/opt/z88dk/bin/zcc +zx -vn -O2 -I$(CURDIR) -I$(CURDIR)/build -I$(abspath ../../core)
 # text through the ROM's print routine (32 columns, the ROM font), see platform.c
 ROMTEXT := -pragma-redirect:fputc_cons=fputc_cons_rom_rst
+include $(TOP)/scores.mk
+ifneq ($(SCORES),)
+FNZX    ?= $(firstword $(wildcard $(TOP)/devkits/fujinet-network-zx-spectrum $(abspath $(TOP)/../fujinet-network-zx-spectrum)))
+ZCC     += -I$(FNZX)/include
+NET     := build/fujinet-network.o
+NETLIB  := -llibsocket -llibspectranet
+endif
 CORE    := $(wildcard ../../core/*.c)
-HDRS    := $(wildcard ../../core/*.h) platform.h
-OBJS    := $(patsubst ../../core/%.c,build/core_%.o,$(CORE)) build/platform.o
+HDRS    := $(wildcard ../../core/*.h) platform.h build/scores_host.h
+OBJS    := $(patsubst ../../core/%.c,build/core_%.o,$(CORE)) build/platform.o $(NET)
 PROG    := $(NAME).tap
 
 .PHONY: all run shot disk program clean
@@ -36,13 +43,15 @@ all: $(PROG)
 
 build:
 	mkdir -p $@
+build/fujinet-network.o: $(FNZX)/src/fujinet-network.c | build
+	$(ZCC) -c -o $@ $<
 build/core_%.o: ../../core/%.c $(HDRS) | build
 	$(ZCC) -c -o $@ $<
 build/platform.o: platform.c $(HDRS) | build
 	$(ZCC) -c -o $@ $<
 
 $(PROG): $(OBJS)
-	cd build && $(ZCC) $(notdir $(OBJS)) -lndos $(ROMTEXT) -create-app -o $(NAME) -m
+	cd build && $(ZCC) $(notdir $(OBJS)) -lndos $(NETLIB) $(ROMTEXT) -create-app -o $(NAME) -m
 	cp build/$(NAME).tap $@
 
 run: $(PROG)

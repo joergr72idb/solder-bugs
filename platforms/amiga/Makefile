@@ -26,16 +26,21 @@ export PATH := $(VBCC)/bin:$(PATH)
 SHOT_MS ?= 30000
 KEYS    ?=
 
+include $(TOP)/scores.mk
+ifneq ($(SCORES),)
+NET     := $(DEV)/lib/fujinet/fujibus.c $(DEV)/lib/fujinet/fujinet-network.c
+NETINC  := -I$(DEV)/lib/fujinet -DNET_SHUTDOWN
+endif
 CORE    := $(wildcard ../../core/*.c)
-HDRS    := $(wildcard ../../core/*.h) platform.h
+HDRS    := $(wildcard ../../core/*.h) platform.h build/scores_host.h
 PROG    := build/$(NAME)
 ifeq ($(TOOLCHAIN),gcc)
 CC      := $(AMIGAGCC)/bin/m68k-amigaos-gcc
-CFLAGS  := -noixemul -m68000 -O1 -Wall -I. -I../../core
+CFLAGS  := -noixemul -m68000 -O1 -Wall -I. -Ibuild -I../../core $(NETINC)
 LDLIBS  :=
 else
 CC      := $(VBCC)/bin/vc
-CFLAGS  := +aos68k -c99 -O1 -I$(DEV)/opt/ndk/Include_H -I. -I../../core
+CFLAGS  := +aos68k -c99 -O1 -I$(DEV)/opt/ndk/Include_H -I. -Ibuild -I../../core $(NETINC)
 LDLIBS  := -lamiga
 endif
 
@@ -45,7 +50,7 @@ all: $(PROG)
 
 $(PROG): $(CORE) platform.c $(HDRS)
 	mkdir -p build
-	$(CC) $(CFLAGS) -o $@ $(CORE) platform.c $(LDLIBS)
+	$(CC) $(CFLAGS) -o $@ $(CORE) platform.c $(NET) $(LDLIBS)
 
 run: $(PROG)
 	$(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/$(PROG)

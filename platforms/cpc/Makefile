@@ -25,12 +25,18 @@ SHOT_MS ?= 10000
 KEYS    ?=
 
 PROG    := $(shell printf %s '$(NAME)' | tr a-z A-Z | cut -c1-8).BIN
-CFLAGS  := -mz80 --opt-code-size -I $(DEV)/lib/cpc -I . -I ../../core
+CFLAGS  := -mz80 --opt-code-size -I $(DEV)/lib/cpc -I . -I build -I ../../core
 LDFLAGS := -mz80 --no-std-crt0 --code-loc 0x4010 --data-loc 0
+include $(TOP)/scores.mk
+ifneq ($(SCORES),)
+FNCPC   ?= $(DEV)/src/fujinet-network-cpc
+CFLAGS  += -I $(DEV)/lib/m4 -I $(FNCPC)/include -DFN_NO_HTTP
+NET     := build/fujinet-network.rel build/m4.rel
+endif
 CORE    := $(wildcard ../../core/*.c)
-HDRS    := $(wildcard ../../core/*.h) platform.h $(DEV)/lib/cpc/cpc.h
+HDRS    := $(wildcard ../../core/*.h) platform.h build/scores_host.h $(DEV)/lib/cpc/cpc.h
 # crt0 has to come first: its JP is the program's entry at &4000
-OBJS    := build/crt0.rel $(patsubst ../../core/%.c,build/core_%.rel,$(CORE)) build/platform.rel build/cpc.rel
+OBJS    := build/crt0.rel $(patsubst ../../core/%.c,build/core_%.rel,$(CORE)) build/platform.rel build/cpc.rel $(NET)
 
 .PHONY: all run shot disk program clean
 all: $(PROG)
@@ -40,6 +46,10 @@ build:
 build/crt0.rel: $(DEV)/lib/cpc/crt0.s | build
 	$(SDASZ80) -o $@ $<
 build/cpc.rel: $(DEV)/lib/cpc/cpc.c $(HDRS) | build
+	$(SDCC) $(CFLAGS) -c -o $@ $<
+build/fujinet-network.rel: $(FNCPC)/src/fujinet-network.c | build
+	$(SDCC) $(CFLAGS) -c -o $@ $<
+build/m4.rel: $(DEV)/lib/m4/m4.c | build
 	$(SDCC) $(CFLAGS) -c -o $@ $<
 build/core_%.rel: ../../core/%.c $(HDRS) | build
 	$(SDCC) $(CFLAGS) -c -o $@ $<

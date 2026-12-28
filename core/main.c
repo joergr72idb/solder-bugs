@@ -10,6 +10,7 @@
  *   row 23       the workbench
  */
 #include "retro_platform.h"
+#include "scores.h"
 
 #define WIDTH     30
 #define LEFT      ((RP_COLS - WIDTH) / 2)
@@ -446,6 +447,13 @@ int main(void)
         if (quit)
             break;
         pause(10);                      /* a held fire button must not start the next game */
+        if (online && score) {
+            while (note)                /* the tune first: the network takes all the time */
+                hear();
+            online_scores(score);
+            rp_colour(RP_WHITE);
+            pause(10);                  /* the last press again */
+        }
         put(BENCH, 0, "FIRE OR SPACE: AGAIN  ESC: END", WIDTH);
     }
     rp_tone(0);

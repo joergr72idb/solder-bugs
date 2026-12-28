@@ -31,9 +31,15 @@ SHOT_MS ?=
 KEYS    ?=
 
 UNAME   := $(shell printf %s '$(NAME)' | tr a-z A-Z | cut -c1-8)
-CFLAGS  := -q -0 -bt=dos -ms -ox -s -I. -I../../core
+CFLAGS  := -q -0 -bt=dos -ms -ox -s -I. -Ibuild -I../../core
+include $(TOP)/scores.mk
+ifneq ($(SCORES),)
+FNLIB   ?= $(firstword $(wildcard $(DEV)/opt/fujinet-lib $(DEV)/src/fujinet-lib))
+CFLAGS  += -I$(firstword $(wildcard $(FNLIB)/include $(FNLIB)))
+NETLIB  := LIBRARY $(firstword $(wildcard $(FNLIB)/r2r/msdos/libfujinet.msdos.a $(FNLIB)/libfujinet.msdos.a))
+endif
 CORE    := $(wildcard ../../core/*.c)
-HDRS    := $(wildcard ../../core/*.h) platform.h
+HDRS    := $(wildcard ../../core/*.h) platform.h build/scores_host.h
 OBJS    := $(patsubst ../../core/%.c,build/core_%.obj,$(CORE)) build/platform.obj
 PROG    := $(NAME).img
 empty   :=
@@ -50,7 +56,7 @@ build/core_%.obj: ../../core/%.c $(HDRS) | build
 build/platform.obj: platform.c $(HDRS) | build
 	$(WCC) $(CFLAGS) -fo=$@ $<
 build/$(UNAME).EXE: $(OBJS)
-	$(WLINK) OPTION quiet SYSTEM dos NAME $@ FILE $(subst $(space),$(comma),$(strip $(OBJS))) OPTION statics OPTION map=build/$(NAME).map
+	$(WLINK) OPTION quiet SYSTEM dos NAME $@ FILE $(subst $(space),$(comma),$(strip $(OBJS))) $(NETLIB) OPTION statics OPTION map=build/$(NAME).map
 
 $(PROG): build/$(UNAME).EXE
 	rm -f $@

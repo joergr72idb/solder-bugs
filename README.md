@@ -53,6 +53,33 @@ And each one sounds as it can:
 
 `make run` has the sound on (Atari ST and QL: their kits have it off otherwise).
 
+## Online high scores
+
+![The list on a C64](docs/scores.png)
+
+All nine machines can share one high score list, kept by a small server on a PC in your network (Python 3, nothing
+to install):
+
+    server/scores.py                                    # port 6560, the list is kept in server/scores.json
+    cd platforms/c64 && make run SCORES=192.168.1.20    # the PC's address (another port: address:port)
+
+Or write the address into a file `scores.local` in this folder: then every `make` and the Retro Workbench use it.
+Without an address the game is built without any network. After a game with points it asks for three letters (typed,
+or with the stick: up and down turn a letter, fire takes it), sends the score and shows the ten best. If the server
+does not answer, the game goes on without it. The server also shows the list as a web page: `http://192.168.1.20:6560/`.
+A firewall on the PC has to let port 6560 in.
+
+It is made for your own network: there is no password, and anybody who reaches the port can send any score.
+
+`core/scores.c` is one plain HTTP request with fujinet-lib's network calls. What carries it:
+
+- Atari XL, C64, Apple II, PC, Amiga: a FujiNet, with the library from the machine's kit.
+- CPC: the M4 board, with [fujinet-network-cpc](https://github.com/joergr72idb/fujinet-network-cpc) from the kit.
+- ZX Spectrum: a Spectranet, with
+  [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum) next to this folder.
+- Atari ST: STinG (`make run` starts the kit's); in Hatari the PC's own server is `SCORES=10.0.2.2`.
+- QL: [fujinet-ql](https://github.com/joergr72idb/fujinet-ql) next to this folder; so far for the emulator only.
+
 ## No tap is lost
 
 A step of the game takes 1/10 s, a quick tap on the fire button less. So the game looks at the stick, the button
@@ -72,6 +99,12 @@ A robot player ran 250 steps at the top level with sound, wanted: 10 steps a sec
 came late on any machine (Apple II: measured less precisely). The tones were recorded from all nine emulators
 and their pitch measured.
 
+Online scores (2026-12-29), in the emulators: all nine sent a score and showed the list, and a second game after it
+ran without a late step. With the server off all nine said so and went on, with a silent server too (not tried on
+the PC). The three letters with the stick: Atari XL and C64. On a real machine they are not tested yet.
+
 ## Licence
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE), except the network code in `platforms/atari-st/net` and `platforms/ql/net`: it comes
+from [Quest of the Four](https://github.com/joergr72idb/quest-of-the-four) and is GPL-3.0. A program built with
+`SCORES=` contains one of these or another GPL-3.0 network library, so pass such a program on under the GPL-3.0.

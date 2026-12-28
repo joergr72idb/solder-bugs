@@ -22,8 +22,13 @@ export CC65_HOME := $(DEV)/opt/cc65/share/cc65
 SHOT_MS ?= 8000
 KEYS    ?=
 
+include $(TOP)/scores.mk
+ifneq ($(SCORES),)
+NETINC  := -I $(DEV)/opt/fujinet-lib
+NETLIB  := $(wildcard $(DEV)/opt/fujinet-lib/fujinet-atari-*.lib)
+endif
 CORE    := $(wildcard ../../core/*.c)
-HDRS    := $(wildcard ../../core/*.h) platform.h
+HDRS    := $(wildcard ../../core/*.h) platform.h build/scores_host.h
 PROG    := $(NAME).xex
 
 .PHONY: all run shot disk program clean
@@ -31,7 +36,7 @@ all: $(PROG)
 
 $(PROG): $(CORE) platform.c $(HDRS)
 	mkdir -p build
-	$(CL65) -t atari -O -I . -I ../../core -g -m build/$(NAME).map -Ln build/$(NAME).lbl -o $@ $(CORE) platform.c
+	$(CL65) -t atari -O -I . -I build -I ../../core $(NETINC) -g -m build/$(NAME).map -Ln build/$(NAME).lbl -o $@ $(CORE) platform.c $(NETLIB)
 
 run: $(PROG)
 	$(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/$(PROG)
