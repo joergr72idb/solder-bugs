@@ -136,6 +136,57 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
     }
 }
 
+static unsigned int period(unsigned char note)  /* an octave up is half of it */
+{
+    static const unsigned int periods[12] = {   /* C2 to B2 */
+        1560, 1473, 1390, 1312, 1238, 1169, 1103, 1041, 983, 928, 876, 826 };
+    unsigned char octave = 0;
+
+    for (note -= RP_TONE_LOW; note >= 12; note -= 12)
+        ++octave;
+    return periods[note] >> octave;
+}
+
+/* Reading $C030 moves the loudspeaker (Apple IIe Technical Reference Manual p.72). Half a wave is
+   5 cycles x count, and about 40 for the rest of the loop. */
+void rp_tone(unsigned char note)
+{
+    static unsigned char lo, hi, halves;
+    static unsigned int random = 1;
+    unsigned int count;
+
+    if (!note)
+        return;
+    if (note == RP_NOISE) {
+        for (halves = 60; halves; --halves) {
+            __asm__("bit $C030");
+            random = random * 5 + 1;
+            lo = (random >> 8) & 63;
+            __asm__("ldx %v", lo);
+pause:
+            __asm__("dex");
+            __asm__("bpl %g", pause);
+        }
+        return;
+    }
+    if (note < 60)
+        note += 12;                     /* too few waves in 12 ms: an octave higher */
+    count = period(note) - 8;
+    halves = 2400 / count + 1;          /* 12 ms, so that rp_clock still sees every frame */
+    lo = count;
+    hi = ((count - 1) >> 8) + 1;
+    do {
+        __asm__("bit $C030");
+        __asm__("ldx %v", lo);
+        __asm__("ldy %v", hi);
+wait:
+        __asm__("dex");
+        __asm__("bne %g", wait);
+        __asm__("dey");
+        __asm__("bne %g", wait);
+    } while (--halves);
+}
+
 /* The Apple II has no timer: count the starts of the vertical blank ($C019 bit 7) whenever someone
    asks. A program that is busy for longer than a frame misses some: the clock runs slow then. */
 unsigned int rp_clock(void)

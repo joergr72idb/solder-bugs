@@ -130,6 +130,40 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
     }
 }
 
+/* the SID's voice 1 */
+#define SID_REG(n)  (*(unsigned char *)(0xD400 + (n)))
+
+void rp_tone(unsigned char note)
+{
+    static const unsigned int tones[12] = {     /* C6 to B6, PAL */
+        17820, 18880, 20003, 21192, 22452, 23787, 25202, 26700, 28288, 29970, 31752, 33640 };
+    static unsigned char playing;
+    unsigned char down = 4;
+    unsigned int f;
+
+    if (note == playing)
+        return;
+    playing = note;
+    if (!note) {
+        SID_REG(4) = 0x40;                  /* gate off */
+        return;
+    }
+    if (note == RP_NOISE)
+        f = 0x1800;
+    else {
+        for (f = note - RP_TONE_LOW; f >= 12; f -= 12)
+            --down;
+        f = tones[f] >> down;
+    }
+    SID_REG(0) = f;
+    SID_REG(1) = f >> 8;
+    SID_REG(3) = 8;                         /* a square wave */
+    SID_REG(5) = 0;                         /* at once at full volume, and at once silent */
+    SID_REG(6) = 0xF0;
+    SID_REG(24) = 10;
+    SID_REG(4) = note == RP_NOISE ? 0x81 : 0x41;
+}
+
 /* the KERNAL's jiffy clock at $A0-$A2: the low two bytes */
 unsigned int rp_clock(void)
 {

@@ -29,8 +29,12 @@ static UBYTE *planes[DEPTH];            /* the screen's bitplanes, line_bytes fo
 static UBYTE pen = 1;
 static short line_bytes;
 
+static void sound_off(void);
+static void make_waves(void);
+
 static void close_all(void)
 {
+    sound_off();
     if (window)
         CloseWindow(window);
     if (screen)
@@ -122,6 +126,7 @@ unsigned char rp_init(void)
     for (i = 0; i < DEPTH; ++i)
         planes[i] = (UBYTE *)screen->RastPort.BitMap->Planes[i];
     line_bytes = screen->RastPort.BitMap->BytesPerRow;
+    make_waves();
     rp_clear();
     return RP_OK | RP_NO_NETWORK;       /* no network calls in this start; the kit's lib/fujinet adds them */
 }
@@ -243,6 +248,76 @@ unsigned char rp_wait_key(void)
     while ((k = rp_key()) == RP_KEY_NONE)
         WaitPort(window->UserPort);     /* waits without using the CPU */
     return k;
+}
+
+static unsigned int period(unsigned char note)  /* an octave up is half of it */
+{
+    static const unsigned int periods[12] = {   /* C2 to B2 */
+        6779, 6398, 6039, 5700, 5380, 5078, 4793, 4524, 4270, 4031, 3804, 3591 };
+    unsigned char octave = 0;
+
+    for (note -= RP_TONE_LOW; note >= 12; note -= 12)
+        ++octave;
+    return periods[note] >> octave;
+}
+
+/* Paula's channel 0, straight in the custom chips: a wave of 8 bytes, or 1 KB of noise */
+#define CHIP_REG(n) (*(volatile UWORD *)(0xDFF000 + (n)))
+#define NOISE_BYTES 1024
+static BYTE *waves;                     /* in chip memory: the square wave, then the noise */
+
+static void sound_off(void)
+{
+    CHIP_REG(0x0A8) = 0;                  /* AUD0VOL */
+    CHIP_REG(0x096) = 0x0001;             /* DMACON: channel 0 off */
+    if (waves)
+        FreeMem(waves, 8 + NOISE_BYTES);
+    waves = 0;
+}
+
+static void make_waves(void)
+{
+    ULONG r = 1;
+    short i;
+
+    waves = AllocMem(8 + NOISE_BYTES, MEMF_CHIP);
+    if (!waves)
+        return;                         /* then without sound */
+    for (i = 0; i < 8; ++i)
+        waves[i] = i < 4 ? 100 : -100;
+    for (; i < 8 + NOISE_BYTES; ++i) {
+        r = r * 69069 + 1;
+        waves[i] = r >> 24;
+    }
+}
+
+void rp_tone(unsigned char note)
+{
+    static unsigned char playing;
+    ULONG address;
+    UWORD line;
+    short lines = 0;
+
+    if (note == playing || !waves)
+        return;
+    playing = note;
+    CHIP_REG(0x0A8) = 0;
+    CHIP_REG(0x096) = 0x0001;             /* off: Paula needs about two lines to see that */
+    if (!note)
+        return;
+    line = CHIP_REG(0x006) >> 8;          /* VHPOSR */
+    while (lines < 4)
+        if (CHIP_REG(0x006) >> 8 != line) {
+            line = CHIP_REG(0x006) >> 8;
+            ++lines;
+        }
+    address = (ULONG)waves + (note == RP_NOISE ? 8 : 0);
+    CHIP_REG(0x0A0) = address >> 16;      /* AUD0LC */
+    CHIP_REG(0x0A2) = address & 0xFFFF;
+    CHIP_REG(0x0A4) = note == RP_NOISE ? NOISE_BYTES / 2 : 4;     /* AUD0LEN, in words */
+    CHIP_REG(0x0A6) = note == RP_NOISE ? 400 : period(note);      /* AUD0PER */
+    CHIP_REG(0x0A8) = 40;
+    CHIP_REG(0x096) = 0x8001;             /* on */
 }
 
 unsigned int rp_clock(void)

@@ -199,6 +199,57 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
     }
 }
 
+static unsigned int period(unsigned char note)  /* an octave up is half of it */
+{
+    static const unsigned int periods[12] = {   /* C2 to B2 */
+        956, 902, 851, 804, 758, 716, 676, 638, 602, 568, 536, 506 };
+    unsigned char octave = 0;
+
+    for (note -= RP_TONE_LOW; note >= 12; note -= 12)
+        ++octave;
+    return periods[note] >> octave;
+}
+
+static unsigned char sound_register, sound_value;
+
+static void set_sound(void) __naked
+{
+    __asm
+        ld      a, (_sound_value)
+        ld      c, a
+        ld      a, (_sound_register)
+        jp      0xBD34              ; MC SOUND REGISTER: A = register, C = value
+    __endasm;
+}
+
+static void sound(unsigned char r, unsigned char v)
+{
+    sound_register = r;
+    sound_value = v;
+    set_sound();
+}
+
+/* the sound chip's channel A */
+void rp_tone(unsigned char note)
+{
+    static unsigned char playing;
+    unsigned int p;
+
+    if (note == playing)
+        return;
+    playing = note;
+    if (note == RP_NOISE) {
+        sound(6, 12);                   /* the noise's pitch */
+        sound(7, 0x37);                 /* only noise on A; bit 6 stays 0: the keyboard is read through it */
+    } else if (note) {
+        p = period(note);
+        sound(0, p & 0xFF);
+        sound(1, p >> 8);
+        sound(7, 0x3E);                 /* only the tone on A */
+    }
+    sound(8, note ? 12 : 0);            /* the volume */
+}
+
 static unsigned long ticks;             /* 300 a second */
 
 static void get_time(void) __naked

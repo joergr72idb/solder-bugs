@@ -42,6 +42,15 @@ static const struct shape shapes[SHAPES] = {
     { '=', RP_WHITE, { 0xFF, 0xFF, 0x00, 0xF3, 0xFF, 0x00, 0xCF, 0xFF } }
 };
 
+/* The sounds: note, length in 1/50 s, ... 0. RP_NOISE or a note: 60 is the C in the middle of a piano, one
+   more is a semitone higher. */
+static const unsigned char snd_start[] = { 60, 5, 64, 5, 67, 5, 72, 10, 0 };
+static const unsigned char snd_shot[] = { 83, 2, 79, 1, 74, 1, 67, 1, 0 };
+static const unsigned char snd_hit[] = { RP_NOISE, 4, 60, 2, 72, 3, 0 };
+static const unsigned char snd_level[] = { 72, 4, 76, 4, 79, 4, 84, 8, 0 };
+static const unsigned char snd_lost[] = { RP_NOISE, 8, 52, 7, 48, 7, 45, 12, 0 };
+static const unsigned char snd_over[] = { 67, 12, 64, 12, 60, 12, 55, 6, 57, 6, 55, 24, 0 };
+
 static const char *const looks[3] = { "<%>", ")#(", "[*]" };
 static const unsigned char colours[3] = { RP_GREEN, RP_MAGENTA, RP_CYAN };
 static const unsigned char fall_steps[8] = { 6, 5, 5, 4, 4, 3, 3, 2 };   /* steps per row, by level */
@@ -55,6 +64,41 @@ static unsigned char stick_used;        /* a joystick was moved: from then on no
 static unsigned char move, fire, quit;  /* what the player wants in this step */
 static unsigned int seed;
 static unsigned int last;               /* the clock at the last step */
+
+static const unsigned char *tune;       /* the sound's next note */
+static unsigned char note;              /* the one that sounds; 0 = silence */
+static unsigned int note_start, note_length, heard, rest;
+
+static void sound(const unsigned char *s)       /* hear() plays it from now on */
+{
+    tune = s;
+    note = RP_NOISE;                    /* not 0; it is over at once */
+    note_length = rest = 0;
+    note_start = rp_clock();
+    heard = note_start - 1;
+}
+
+static void hear(void)                  /* the program calls this whenever it waits */
+{
+    unsigned int now = rp_clock();
+
+    if (!note || now == heard)
+        return;
+    heard = now;
+    if ((unsigned int)(now - note_start) >= note_length) {
+        note_start = now;
+        do {
+            note = *tune;
+            if (!note)
+                break;
+            rest += tune[1] * (unsigned int)RP_HZ;      /* 1/50 s to clock counts */
+            note_length = rest / 50;
+            rest %= 50;
+            tune += 2;
+        } while (!note_length);
+    }
+    rp_tone(note);
+}
 
 static unsigned char chance(unsigned int n)     /* 0 .. n-1; not a char: C68 (QL) then divides
                                                    by a word at an odd address */
@@ -139,7 +183,7 @@ static void read_player(void)
 static void next_step(void)             /* waits until the next step is due */
 {
     while ((unsigned int)(rp_clock() - last) < STEP)
-        ;
+        hear();
     last += STEP;
     if ((unsigned int)(rp_clock() - last) >= 2 * STEP)
         last = rp_clock();              /* too slow, or somebody paused: don't race to catch up */
@@ -157,10 +201,11 @@ static void wait_start(void)            /* fire, SPACE or RETURN; ESC quits */
     unsigned char k;
 
     while (rp_fire())
-        rp_clock();
+        hear();
     while (rp_key() != RP_KEY_NONE)
         ;
     for (;;) {
+        hear();
         seed += rp_clock() + 1;
         k = rp_key();
         if (k == RP_KEY_ESC)
@@ -205,6 +250,7 @@ static void lose_life(void)
     rp_colour(RP_RED);
     put(BENCH, 0, "!!!! A BUG IN THE WORKS ! !!!!", WIDTH);
     --lives;
+    sound(snd_lost);
     status();
     pause(8);
     for (i = 0; i < BUGS; ++i)
@@ -224,10 +270,13 @@ static unsigned char hit(unsigned char d)       /* does drop d touch a bug? */
             remove_bug(i);
             drop_row[d] = 0;
             ++score;
+            sound(snd_hit);
             if (++hits == PER_LEVEL) {
                 hits = 0;
-                if (level < 7)
+                if (level < 7) {
                     ++level;
+                    sound(snd_level);
+                }
             }
             status();
             return 1;
@@ -295,6 +344,7 @@ static void play(void)
     status();
     show_iron();
     new_bug();
+    sound(snd_start);
     last = rp_clock();
     while (lives && !quit) {
         next_step();
@@ -315,6 +365,8 @@ static void play(void)
                     drop_row[i] = TIP_ROW;
                     drop_col[i] = iron + 1;
                     cool = 3;
+                    if (!note)          /* a hit is worth more */
+                        sound(snd_shot);
                     break;
                 }
         if (++fall >= fall_steps[level]) {
@@ -362,6 +414,8 @@ int main(void)
         if (quit)
             break;
         play();
+        if (!quit)
+            sound(snd_over);
         if (score > best)
             best = score;
         put(9, 8, "              ", 14);
@@ -377,6 +431,7 @@ int main(void)
         pause(10);                      /* a held fire button must not start the next game */
         put(BENCH, 0, "FIRE OR SPACE: AGAIN  ESC: END", WIDTH);
     }
+    rp_tone(0);
     rp_exit();
     return 0;
 }

@@ -95,6 +95,23 @@ void rp_colour(unsigned char c)
     }
 }
 
+/* The system's key click plays on the sound chip's channel A too and would cut into rp_tone:
+   off for the program's time (conterm $484, bit 0) */
+static unsigned char old_conterm;
+
+static long click_off(void)
+{
+    old_conterm = *(volatile unsigned char *)0x484;
+    *(volatile unsigned char *)0x484 = old_conterm & ~1;
+    return 0;
+}
+
+static long click_back(void)
+{
+    *(volatile unsigned char *)0x484 = old_conterm;
+    return 0;
+}
+
 static void restore(void)
 {
     static const char mouse_on[] = { 0x08 };    /* the keyboard processor: mouse as before */
@@ -105,6 +122,8 @@ static void restore(void)
         kv->joyvec = old_joyvec;
         Ikbdws(0, mouse_on);
         old_joyvec = 0;
+        rp_tone(0);
+        Supexec(click_back);
         old_colours();
     }
 }
@@ -118,6 +137,7 @@ unsigned char rp_init(void)
     kv->joyvec = (void (*)(void *))rp_joy_handler;
     Ikbdws(0, joy_on);
     atexit(restore);
+    Supexec(click_off);
     set_colours();
     rp_colour(RP_WHITE);
     out("\033E\033f\033v");             /* VT52: clear the screen, cursor off, long lines wrap */
@@ -215,6 +235,45 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
     for (; width; --width)
         Bconout(2, *s ? *s++ : ' ');
     out("\033v\033k");                  /* wrap again, the cursor back */
+}
+
+static unsigned int period(unsigned char note)  /* an octave up is half of it */
+{
+    static const unsigned int periods[12] = {   /* C2 to B2 */
+        1911, 1804, 1703, 1607, 1517, 1432, 1351, 1276, 1204, 1136, 1073, 1012 };
+    unsigned char octave = 0;
+
+    for (note -= RP_TONE_LOW; note >= 12; note -= 12)
+        ++octave;
+    return periods[note] >> octave;
+}
+
+static void sound(short r, short v)
+{
+    Giaccess(v, r | 0x80);
+}
+
+/* the sound chip's channel A */
+void rp_tone(unsigned char note)
+{
+    static unsigned char playing;
+    unsigned int p;
+    short ports;
+
+    if (note == playing)
+        return;
+    playing = note;
+    ports = Giaccess(0, 7) & 0xC0;      /* the chip's ports also run the disk drives: leave them */
+    if (note == RP_NOISE) {
+        sound(6, 12);                   /* the noise's pitch */
+        sound(7, ports | 0x37);         /* only noise on A */
+    } else if (note) {
+        p = period(note);
+        sound(0, p & 0xFF);
+        sound(1, p >> 8);
+        sound(7, ports | 0x3E);         /* only the tone on A */
+    }
+    sound(8, note ? 12 : 0);            /* the volume */
 }
 
 static long hz200(void)                 /* the system's 200 Hz counter, only for the supervisor */

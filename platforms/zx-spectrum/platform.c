@@ -115,6 +115,83 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
     }
 }
 
+static unsigned int period(unsigned char note)  /* an octave up is half of it */
+{
+    static const unsigned int periods[12] = {   /* C2 to B2 */
+        1029, 971, 917, 865, 817, 771, 728, 687, 648, 612, 578, 545 };
+    unsigned char octave = 0;
+
+    for (note -= RP_TONE_LOW; note >= 12; note -= 12)
+        ++octave;
+    return periods[note] >> octave;
+}
+
+/* The loudspeaker is bit 4 of port 254 (bits 0-2, the border, stay black). Half a wave is count x 26 + 92
+   T states; the interrupts stay on for the clock. */
+unsigned int rp_count, rp_left;
+unsigned char rp_level;
+
+static void tone_burst(void)
+{
+#asm
+        ld      hl, (_rp_left)
+        ld      a, (_rp_level)
+        ld      d, a
+.tone1
+        ld      a, d
+        xor     16
+        ld      d, a
+        out     (254), a
+        ld      bc, (_rp_count)
+.tone2
+        dec     bc
+        ld      a, b
+        or      c
+        jr      nz, tone2
+        ld      bc, (_rp_count)
+        or      a
+        sbc     hl, bc
+        jr      nc, tone1
+        ld      a, d
+        ld      (_rp_level), a
+#endasm
+}
+
+static void noise_burst(void)           /* the ROM's bytes, from another place every time */
+{
+#asm
+        ld      a, r
+        ld      l, a
+        ld      a, (_rp_level)
+        inc     a
+        and     15
+        ld      (_rp_level), a
+        ld      h, a
+        ld      e, 0
+.noise1
+        ld      a, (hl)
+        inc     hl
+        and     16
+        out     (254), a
+        ld      b, 8
+.noise2
+        djnz    noise2
+        dec     e
+        jr      nz, noise1
+#endasm
+}
+
+void rp_tone(unsigned char note)
+{
+    if (note == RP_NOISE)
+        noise_burst();
+    else if (note) {
+        rp_count = period(note) - 3;
+        rp_left = 2000;                 /* x 26 T states: 15 ms */
+        tone_burst();
+    }
+}
+
 /* the ROM's frame counter FRAMES: the low two bytes */
 #define FRAMES   (*(volatile unsigned int *)23672)
 

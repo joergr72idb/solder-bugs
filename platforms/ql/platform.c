@@ -170,6 +170,46 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
     sd_pos(con, -1, r.q_x, r.q_y);
 }
 
+/* The QL's second processor (IPC) makes the sound: command 10, 8 parameter bytes (all 8 bits of each:
+   $AAAA), no reply (QL Technical Guide p.86). Pitch n is 11458 / (n + 9.6) Hz. */
+void rp_tone(unsigned char note)
+{
+    static const unsigned char pitches[RP_TONE_HIGH - RP_TONE_LOW + 1] = {
+        166, 156, 146, 138, 129, 122, 114, 107, 101, 95, 89, 83,
+        78, 73, 68, 64, 60, 56, 52, 49, 46, 42, 40, 37,
+        34, 32, 29, 27, 25, 23, 21, 20, 18, 16, 15, 14,
+        12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 3, 2,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    static short command[8];            /* at an even address */
+    static unsigned char playing;
+    unsigned char *c = (unsigned char *)command;
+
+    if (note == playing)
+        return;
+    playing = note;
+    memset(c, 0, 16);
+    if (!note) {
+        c[0] = 11;                      /* stop the sound; no parameters */
+        c[6] = 1;                       /* no reply */
+    } else {
+        c[0] = 10;
+        c[1] = 8;
+        c[4] = c[5] = 0xAA;
+        if (note == RP_NOISE) {
+            c[6] = 10;                  /* between these two pitches */
+            c[7] = 120;
+            c[8] = 20;                  /* a new one every 0.9 ms */
+            c[12] = 0x7F;               /* step 7, wrap for ever */
+            c[13] = 0xFF;               /* random steps, fuzzy */
+        } else
+            c[6] = c[7] = pitches[note - RP_TONE_LOW];
+        c[10] = 0xFF;                   /* at most 32767 / 22917 s, should nobody stop it */
+        c[11] = 0x7F;
+        c[14] = 1;                      /* no reply */
+    }
+    mt_ipcom(c);
+}
+
 unsigned int rp_clock(void)
 {
     return frames ? (unsigned int)frames->ticks : 0;

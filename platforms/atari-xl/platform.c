@@ -217,6 +217,40 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
     }
 }
 
+/* POKEY's channel 1: 64 kHz / 2 / (AUDF + 1), so 130 Hz (C3) is about the lowest: C2 to B2 sound an octave
+ * higher */
+#define AUDF1   (*(unsigned char *)0xD200)
+#define AUDC1   (*(unsigned char *)0xD201)
+#define AUDCTL  (*(unsigned char *)0xD208)
+#define SKCTL   (*(unsigned char *)0xD20F)
+
+void rp_tone(unsigned char note)
+{
+    static const unsigned char dividers[12] = {        /* C3 to B3 */
+        244, 231, 218, 205, 194, 183, 173, 163, 154, 145, 137, 129 };
+    static unsigned char playing;
+    unsigned char octave = 0;
+
+    if (note == playing)
+        return;
+    playing = note;
+    AUDCTL = 0;                         /* the serial bus leaves other values (Profibuch p.75) */
+    SKCTL = 3;
+    if (!note)
+        AUDC1 = 0;
+    else if (note == RP_NOISE) {
+        AUDF1 = 12;
+        AUDC1 = 0x88;
+    } else {
+        if (note < 48)
+            note += 12;
+        for (note -= 48; note >= 12; note -= 12)
+            ++octave;
+        AUDF1 = (dividers[note] >> octave) - 1;
+        AUDC1 = 0xA8;                   /* a pure tone, volume 8 */
+    }
+}
+
 /* the low 16 bits of RTCLOK, counted by the OS in every frame */
 unsigned int rp_clock(void)
 {

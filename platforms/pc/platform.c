@@ -171,6 +171,42 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
     }
 }
 
+static unsigned int period(unsigned char note)  /* an octave up is half of it */
+{
+    static const unsigned int periods[12] = {   /* C2 to B2 */
+        18243, 17219, 16252, 15340, 14479, 13667, 12899, 12175, 11492, 10847, 10238, 9664 };
+    unsigned char octave = 0;
+
+    for (note -= RP_TONE_LOW; note >= 12; note -= 12)
+        ++octave;
+    return periods[note] >> octave;
+}
+
+/* the loudspeaker, driven by the timer chip's channel 2. It has no noise: a wild tone at every call */
+void rp_tone(unsigned char note)
+{
+    static unsigned char playing;
+    static unsigned int wild = 1;
+    unsigned int p;
+
+    if (note == playing && note != RP_NOISE)
+        return;
+    playing = note;
+    if (!note) {
+        outp(0x61, inp(0x61) & ~3);
+        return;
+    }
+    if (note == RP_NOISE) {
+        wild = wild * 25173 + 13849;
+        p = 3000 + (wild >> 3);
+    } else
+        p = period(note);
+    outp(0x43, 0xB6);
+    outp(0x42, p & 0xFF);
+    outp(0x42, p >> 8);
+    outp(0x61, inp(0x61) | 3);
+}
+
 /* the BIOS timer at 0040:006C, 18.2 ticks a second: back to 0 at midnight, after 1800B0h ticks */
 unsigned int rp_clock(void)
 {

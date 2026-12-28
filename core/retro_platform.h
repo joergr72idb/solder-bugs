@@ -82,6 +82,17 @@ void rp_shape(char code, const unsigned char *bits);
                                          - Apple II, PC with CGA: no pictures. Take characters that
                                            look a little like them. */
 
+/* ---- sound (Solder Bugs, 2026-12-28; not in the kits yet) ----------------------------------------- */
+
+#define RP_TONE_LOW   36            /* C2, 65 Hz; one more is a semitone higher (MIDI's numbers) */
+#define RP_TONE_HIGH  95            /* B6, 1976 Hz */
+#define RP_NOISE      1
+void rp_tone(unsigned char note);   /* sounds until the next rp_tone; 0 = silence. Call it again with the
+                                       same note whenever rp_clock has changed: on the ZX Spectrum and
+                                       the Apple II the program itself has to move the loudspeaker, there
+                                       a call sounds for most of a frame (15 and 12 ms) and only then
+                                       comes back. QL: nothing above C6, 1.4 s at most without a new note. */
+
 /* ---- time --------------------------------------------------------------------------------------- */
 
 unsigned int rp_clock(void);        /* counts up RP_HZ times a second and starts again at 0 after its
