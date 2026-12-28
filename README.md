@@ -11,19 +11,23 @@ Every 8 bugs it gets faster, up to level 8.
 
 ![The game on all nine machines](docs/machines.png)
 
-This is step 4: text, colours, own characters, sound.
-
 ## Build and run
 
-Needs the development kit of the machine next to this folder (or in `devkits/`):
+Needs the newest development kit of the machine next to this folder (or in `devkits/`). The
+[Retro Workbench](https://github.com/joergr72idb/retro-workbench) (VS Code) fetches the kits for you;
+[retro-getting-started](https://github.com/joergr72idb/retro-getting-started) shows the way from an empty computer.
 
     cd platforms/c64 && make run        # also: make, make shot, make disk
 
 Machines: `atari-xl`, `c64`, `apple2`, `cpc`, `zx-spectrum`, `atari-st`, `ql`, `pc`, `amiga`.
-With the Retro Workbench: open this folder, then **Verify all target machines**.
+With the Retro Workbench: open this folder. Its project file `retroworkbench.json` has all nine machines, with the
+keys that start a game for the screenshots; then **Verify all target machines**.
 
-The game is `core/main.c`; `platforms/<machine>/platform.c` is the machine's layer from its kit.
-They differ from the kits in three calls:
+A good start for your own game: change the pictures, the tunes and the bugs' behaviour in `core/main.c`, the
+same change shows up on every machine. For an empty project use a kit's `make new`.
+
+The game is `core/main.c`; `platforms/<machine>/platform.c` is the machine's layer, the same as in its kit
+(`make new`; only the Atari XL's `platform.h` differs: `RP_FAST_KEYS`). The calls that make it a game:
 
 - `rp_colour`: the colour of the text that follows, on black.
 - `rp_shape`: a character looks like this 8 x 8 picture from now on. The pictures are in `core/main.c`.
@@ -49,9 +53,6 @@ And each one sounds as it can:
 
 `make run` has the sound on (Atari ST and QL: their kits have it off otherwise).
 
-Two more changes were for speed: the Amiga's layer opens a screen of its own instead of the shell window,
-and the CPC's writes fixed text straight into the screen memory.
-
 ## No tap is lost
 
 A step of the game takes 1/10 s, a quick tap on the fire button less. So the game looks at the stick, the button
@@ -64,7 +65,13 @@ C64 5 and now 12 shots, 4 and now 10 moves.
 
 ## Tested
 
-In emulators only (2026-12-28), not yet on real machines, and the joystick only on the Atari XL and the C64.
+On a real SECAM Atari (2026-12-28, loaded with a FujiNet): steady picture, good sound, joystick and keys
+work well; its colours were not judged, as it was on a PAL screen. All else in emulators only, there the joystick
+only on the Atari XL and the C64.
 A robot player ran 250 steps at the top level with sound, wanted: 10 steps a second. No step
 came late on any machine (Apple II: measured less precisely). The tones were recorded from all nine emulators
-and their pitch measured; nobody has listened to them yet.
+and their pitch measured.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

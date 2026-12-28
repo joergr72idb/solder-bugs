@@ -84,8 +84,8 @@ unsigned char rp_wait_key(void)
     return k;
 }
 
-/* Text at a fixed place, straight into the screen memory: the kit's layer moves the firmware's cursor
- * there and back and prints, too slow for a game. Mode 1: a character is 2 bytes wide, the left and the
+/* Text at a fixed place, straight into the screen memory: moving the firmware's cursor there and
+ * back and printing is too slow for a game. Mode 1: a character is 2 bytes wide, the left and the
  * right 4 pixels. A byte's high nibble alone is pen 1, the low one pen 2, both pen 3. The next
  * pixel line is &800 on. The firmware scrolls by moving the screen's start (SCR GET LOCATION &BC0B). */
 static unsigned char font[96][8];       /* the characters from the blank on, copied from the ROM */

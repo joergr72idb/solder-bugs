@@ -156,9 +156,6 @@ static void show_iron(void)             /* one blank on each side wipes the old 
     put(TIP_ROW + 1, iron + from - 1, grip + from, width);
 }
 
-#define KEY_A 65                        /* rp_key gives ASCII, but cc65 makes 'A' PETSCII for the C64 */
-#define KEY_D 68
-
 /* What the player wants in the next step. step = 0: called in every frame of the waiting time, so that a tap
    between two steps is not lost; only a new press counts there, so that one tap is not two moves. */
 static void read_player(unsigned char step)
@@ -181,9 +178,9 @@ static void read_player(unsigned char step)
             quit = 1;
         if (stick_used)
             continue;
-        if (k == RP_KEY_LEFT || k == KEY_A)
+        if (k == RP_KEY_LEFT || k == 'A')
             move = RP_KEY_LEFT;
-        else if (k == RP_KEY_RIGHT || k == KEY_D)
+        else if (k == RP_KEY_RIGHT || k == 'D')
             move = RP_KEY_RIGHT;
         else if (k == ' ')
             fire = 1;

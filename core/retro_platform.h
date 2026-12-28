@@ -23,7 +23,7 @@
  * ---- platform.h defines
  *   RP_MACHINE      the machine's name as the kits use it: "c64", "cpc", "atari-xl", ...
  *   RP_TITLE        the machine for people, at most 15 characters: "COMMODORE 64"
- *   RP_COLS         text columns (32 ZX Spectrum, 40 most, 80 PC)
+ *   RP_COLS         text columns (32 ZX Spectrum, 40 most, 60 QL, 80 PC and Amiga)
  *   RP_ROWS         text rows (24 or 25)
  *   RP_HZ           how often rp_clock() counts in a second (18 PC, 50 or 60 the others)
  *   RP_KEY_NAME     what the key that gives RP_KEY_ENTER is called: "RETURN", "ENTER"
@@ -53,7 +53,7 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
                                        characters; no '\n' in s. What does not fit is cut off, nothing
                                        scrolls, and rp_print goes on where it was. */
 
-/* ---- colour (Solder Bugs, 2026-12-28; not in the kits yet) ---------------------------------------- */
+/* ---- colour -------------------------------------------------------------------------------------- */
 
 #define RP_WHITE    0
 #define RP_RED      1
@@ -69,7 +69,7 @@ void rp_colour(unsigned char c);    /* the colour of rp_text from now on, on bla
                                        Atari XL: own characters only (rp_shape), other text white;
                                        Atari ST on a monochrome monitor: no colours */
 
-/* ---- own characters (Solder Bugs, 2026-12-28; not in the kits yet) -------------------------------- */
+/* ---- own characters ------------------------------------------------------------------------------ */
 
 void rp_shape(char code, const unsigned char *bits);
                                     /* rp_text shows the character code as this picture from now on: 8 bytes,
@@ -82,7 +82,7 @@ void rp_shape(char code, const unsigned char *bits);
                                          - Apple II, PC with CGA: no pictures. Take characters that
                                            look a little like them. */
 
-/* ---- sound (Solder Bugs, 2026-12-28; not in the kits yet) ----------------------------------------- */
+/* ---- sound --------------------------------------------------------------------------------------- */
 
 #define RP_TONE_LOW   36            /* C2, 65 Hz; one more is a semitone higher (MIDI's numbers) */
 #define RP_TONE_HIGH  95            /* B6, 1976 Hz */
@@ -112,7 +112,8 @@ unsigned int rp_clock(void);        /* counts up RP_HZ times a second and starts
 #define RP_KEY_DEL     8
 #define RP_KEY_ENTER   13
 #define RP_KEY_ESC     27           /* or the machine's nearest key (C64: RUN/STOP) */
-/* everything else: the character, letters in upper case (ASCII) */
+/* everything else: the character as C writes it, letters in upper case: k == 'A'. That is ASCII, on the
+   C64 PETSCII (RP_PETSCII): convert before you send it anywhere */
 
 unsigned char rp_key(void);         /* the next key typed, or RP_KEY_NONE: no waiting */
 unsigned char rp_wait_key(void);    /* waits for a key; never a joystick move */

@@ -1,7 +1,7 @@
 /* The Amiga's machine layer: the rp_ calls of retro_platform.h on a screen of its own (Kickstart 2.0
- * or newer). The kit's layer writes to the shell window: the console is too slow there for a game, so
- * this one copies the characters of the system's font topaz 8 into the screen's memory itself
- * (graphics.library's Text was still too slow with AROS's ROM). 640 x 200: 80 x 25 characters. */
+ * or newer). The console of the shell window is too slow for a game, so this copies the characters of
+ * the system's font topaz 8 into the screen's memory itself (graphics.library's Text was still too slow
+ * with AROS's ROM). 640 x 200: 80 x 25 characters. */
 #include <stdlib.h>
 #include <exec/types.h>
 #include <exec/memory.h>
@@ -133,6 +133,11 @@ unsigned char rp_init(void)
 
 void rp_exit(void)
 {
+    /* The screen goes away with the program: wait for a key first, so that it stays readable. */
+    rp_tone(0);
+    pen = 1;
+    rp_print("\n(A KEY ENDS THE PROGRAM)");
+    rp_wait_key();
     close_all();                        /* the shell's window is in front again */
 }
 

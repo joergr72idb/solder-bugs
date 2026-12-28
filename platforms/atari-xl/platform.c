@@ -156,12 +156,14 @@ static void input_on(void)
     *(unsigned int *)(vbi + 37) = (unsigned int)&fire_tap;
     old_vbi = VVBLKD;
     set_vbi(vbi);
-    old_delay = KRPDEL;                 /* the OS's VBI repeats a held key: after 5 frames instead of */
-    old_repeat = KEYREP;                /* 40, then every 3 (Profibuch p.39, 144), and without clicks */
+    old_delay = KRPDEL;
+    old_repeat = KEYREP;
     old_click = NOCLIK;
-    KRPDEL = 5;
-    KEYREP = 3;
-    NOCLIK = 255;
+#if RP_FAST_KEYS
+    KRPDEL = 5;                         /* the OS's VBI repeats a held key: after 5 frames instead of */
+    KEYREP = 3;                         /* 40, then every 3 (Profibuch p.39, 144) */
+#endif
+    NOCLIK = 255;                       /* no key clicks */
 }
 
 static void input_off(void)

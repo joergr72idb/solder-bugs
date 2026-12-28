@@ -3,10 +3,15 @@
 #include <string.h>
 #include "retro_platform.h"
 
-#define SCREEN  ((unsigned char *)0x0400)
+/* The screen and the characters are in the VIC's last 16 KB, so that they leave the program its memory: the
+ * screen at $CC00 (the Makefile keeps cc65's stack below), the characters in the RAM under the KERNAL. */
+#define SCREEN  ((unsigned char *)0xCC00)
 #define COLOURS ((unsigned char *)0xD800)
-#define CHARS   ((unsigned char *)0x3800)       /* the characters in RAM; the Makefile keeps the program below */
+#define CHARS   ((unsigned char *)0xE800)       /* writes go to the RAM, reads would give the ROM */
 #define VIC_MEM (*(unsigned char *)0xD018)
+#define VIC_BANK (*(unsigned char *)0xDD00)     /* bits 0-1; the others are the serial bus */
+#define HIBASE  (*(unsigned char *)0x0288)      /* the screen's page for the KERNAL */
+#define LINES   ((unsigned char *)0xD9)         /* the KERNAL's high bytes of the 25 lines, + $80 */
 #define CPU_PORT (*(unsigned char *)0x01)
 
 static void copy_chars(void)            /* the upper/lower case set: at $D800 when bit 2 of $01 is 0 */
@@ -30,8 +35,10 @@ void rp_shape(char code, const unsigned char *bits)
 unsigned char rp_init(void)
 {
     copy_chars();
-    VIC_MEM = 0x1E;                     /* screen at $0400, characters at $3800: so cc65's PETSCII */
-    bgcolor(COLOR_BLACK);               /* literals show as written */
+    VIC_BANK &= 0xFC;                   /* $C000-$FFFF */
+    VIC_MEM = 0x3A;                     /* the upper/lower case set: cc65's PETSCII literals show as written */
+    HIBASE = 0xCC;                      /* clrscr makes the KERNAL use it */
+    bgcolor(COLOR_BLACK);
     bordercolor(COLOR_BLACK);
     textcolor(COLOR_WHITE);
     clrscr();
@@ -40,6 +47,14 @@ unsigned char rp_init(void)
 
 void rp_exit(void)
 {
+    unsigned char i, x = wherex(), y = wherey();
+
+    memcpy((unsigned char *)0x0400, SCREEN, 1000);      /* the text stays readable */
+    HIBASE = 0x04;
+    for (i = 0; i < 25; ++i)
+        LINES[i] = 0x84 + (i * 40u >> 8);
+    gotoxy(x, y);
+    VIC_BANK |= 3;
     VIC_MEM = 0x17;                     /* the ROM's characters */
     bgcolor(COLOR_BLUE);                /* BASIC works in the upper/lower case set */
     bordercolor(COLOR_LIGHTBLUE);
@@ -91,7 +106,7 @@ void rp_print(const char *s)
     }
 }
 
-/* PETSCII from the keyboard -> the codes of retro_platform.h */
+/* PETSCII from the keyboard -> the codes of retro_platform.h. Letters as cc65 writes them: 'A' is 193 */
 static unsigned char key_code(unsigned char c)
 {
     switch (c) {
@@ -103,9 +118,9 @@ static unsigned char key_code(unsigned char c)
     case 0x0D: return RP_KEY_ENTER;
     case 0x03: return RP_KEY_ESC;       /* RUN/STOP */
     }
-    if (c >= 0xC1 && c <= 0xDA)         /* shifted letters: upper case like the others */
-        return c - 0x80;
-    return c;                           /* letters 0x41-0x5A, digits and signs: ASCII already */
+    if (c >= 0x41 && c <= 0x5A)         /* without Shift: upper case too */
+        return c + 0x80;
+    return c;
 }
 
 unsigned char rp_key(void)
@@ -136,7 +151,7 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
 void rp_tone(unsigned char note)
 {
     static const unsigned int tones[12] = {     /* C6 to B6, PAL */
-        17820, 18880, 20003, 21192, 22452, 23787, 25202, 26700, 28288, 29970, 31752, 33640 };
+        17820, 18880, 20003, 21192, 22452, 23787, 25202, 26700, 28288, 29970, 31752, 33640U };
     static unsigned char playing;
     unsigned char down = 4;
     unsigned int f;
