@@ -65,7 +65,7 @@ C64 5 and now 12 shots, 4 and now 10 moves.
 
 ## Tested
 
-On a real SECAM Atari (2026-12-28, loaded with a FujiNet): steady picture, good sound, joystick and keys
+On a real C64 (2026-12-28): works well. On a real SECAM Atari (2026-12-28, loaded with a FujiNet): steady picture, good sound, joystick and keys
 work well; its colours were not judged, as it was on a PAL screen. All else in emulators only, there the joystick
 only on the Atari XL and the C64.
 A robot player ran 250 steps at the top level with sound, wanted: 10 steps a second. No step
