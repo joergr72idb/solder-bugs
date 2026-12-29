@@ -63,8 +63,16 @@ shot: $(PROG)
 	mkdir -p build && cp $(DEV)/build/shot.png $(DEV)/build/shot.txt build/
 endif
 
+ifneq ($(SCORES),)
+# with the online scores: fujinet-ql's driver and its job are on the disk too, BOOT starts all of it
+disk: netdisk
+	printf '10 a=RESPR(2048):LBYTES flp1_fndrv_bin,a:CALL a\n20 EXEC flp1_fnsrv\n30 PAUSE 100\n40 EXEC_W flp1_$(NAME)\n' > build/ql/BOOT
+	$(DEV)/opt/qltools/qltools $(CURDIR)/$(NAME).img -fdd $(NAME) > /dev/null
+	cd build/ql && $(DEV)/opt/qltools/qltools $(CURDIR)/$(NAME).img -W BOOT fndrv_bin fnsrv $(NAME) > /dev/null
+else
 disk: $(PROG)
 	$(MAKE) -C $(DEV) disk PROGRAM=$(CURDIR)/$(PROG) IMAGE=$(CURDIR)/$(NAME).img
+endif
 
 program:
 	@echo $(CURDIR)/$(PROG)

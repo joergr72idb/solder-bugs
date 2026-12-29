@@ -78,7 +78,8 @@ It is made for your own network: there is no password, and anybody who reaches t
 - ZX Spectrum: a Spectranet, with
   [fujinet-network-zx-spectrum](https://github.com/joergr72idb/fujinet-network-zx-spectrum) next to this folder.
 - Atari ST: STinG (`make run` starts the kit's); in Hatari the PC's own server is `SCORES=10.0.2.2`.
-- QL: [fujinet-ql](https://github.com/joergr72idb/fujinet-ql) next to this folder; so far for the emulator only.
+- QL: [fujinet-ql](https://github.com/joergr72idb/fujinet-ql) next to this folder; so far for the emulator only. `make disk`
+  puts its driver on the disk too, and the disk's `BOOT` starts driver and game.
 
 ## No tap is lost
 
