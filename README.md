@@ -9,9 +9,7 @@ Every 8 bugs it gets faster, up to level 8.
 **Joystick**, or **Left / Right** (or **A / D**) and **Space**. Fire or Space starts, Esc ends
 (C64: RUN/STOP, ZX Spectrum: CAPS SHIFT + 1).
 
-![The game on nine of the machines](docs/machines.png)
-
-(The TI-99/4A came later and is not in the picture.)
+![The game on all ten machines](docs/machines.png)
 
 ## Build and run
 
@@ -29,7 +27,7 @@ A good start for your own game: change the pictures, the tunes and the bugs' beh
 same change shows up on every machine. For an empty project use a kit's `make new`.
 
 The game is `core/main.c`; `platforms/<machine>/platform.c` is the machine's layer, the same as in its kit
-(`make new`; only the Atari XL's `platform.h` differs: `RP_FAST_KEYS`). The calls that make it a game:
+(`make new`; two differ: the Atari XL's `platform.h` has `RP_FAST_KEYS`, and the QL's clears the whole screen at the start). The calls that make it a game:
 
 - `rp_colour`: the colour of the text that follows, on black.
 - `rp_shape`: a character looks like this 8 x 8 picture from now on. The pictures are in `core/main.c`.

@@ -51,10 +51,26 @@ static void start_clock(void)
     atexit(stop_clock);
 }
 
+/* BASIC's windows reach further than this program's: make the window the whole screen for a moment and clear that
+   (SD.WDEF, QL Technical Guide p.139) */
+static void clear_screen(void)
+{
+    static QLRECT_t all = { 512, 256, 0, 0 }, own;
+
+    own.q_width = _condetails.width;
+    own.q_height = _condetails.height;
+    own.q_x = _condetails.x_origin;
+    own.q_y = _condetails.y_origin;
+    if (sd_wdef(con, -1, 0, 0, &all) == 0)
+        sd_clear(con, -1);
+    sd_wdef(con, -1, 0, 0, &own);
+}
+
 unsigned char rp_init(void)
 {
     start_clock();
     con = (chanid_t)fgetchid(stdout);
+    clear_screen();
     sd_curs(con, -1);                   /* no cursor */
     sd_setsz(con, -1, 1, 0);            /* characters 8 pixels apart, not 6: a byte of the screen memory */
     sd_clear(con, -1);
