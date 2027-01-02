@@ -2,14 +2,16 @@
 
 > Made with AI: the code was written with Claude.
 
-A small shooter for nine retro computers from one C source. Bugs fall onto your workbench; the
+A small shooter for ten retro computers from one C source. Bugs fall onto your workbench; the
 soldering iron shoots hot solder at them. A bug that gets through costs a life, you have three.
 Every 8 bugs it gets faster, up to level 8.
 
 **Joystick**, or **Left / Right** (or **A / D**) and **Space**. Fire or Space starts, Esc ends
 (C64: RUN/STOP, ZX Spectrum: CAPS SHIFT + 1).
 
-![The game on all nine machines](docs/machines.png)
+![The game on nine of the machines](docs/machines.png)
+
+(The TI-99/4A came later and is not in the picture.)
 
 ## Build and run
 
@@ -19,8 +21,8 @@ Needs the newest development kit of the machine next to this folder (or in `devk
 
     cd platforms/c64 && make run        # also: make, make shot, make disk
 
-Machines: `atari-xl`, `c64`, `apple2`, `cpc`, `zx-spectrum`, `atari-st`, `ql`, `pc`, `amiga`.
-With the Retro Workbench: open this folder. Its project file `retroworkbench.json` has all nine machines, with the
+Machines: `atari-xl`, `c64`, `apple2`, `cpc`, `zx-spectrum`, `atari-st`, `ql`, `pc`, `amiga`, `ti99-4a`.
+With the Retro Workbench: open this folder. Its project file `retroworkbench.json` has all ten machines, with the
 keys that start a game for the screenshots; then **Verify all target machines**.
 
 A good start for your own game: change the pictures, the tunes and the bugs' behaviour in `core/main.c`, the
@@ -57,7 +59,7 @@ And each one sounds as it can:
 
 ![The list on a C64](docs/scores.png)
 
-All nine machines can share one high score list, kept by a small server on a PC in your network (Python 3, nothing
+All ten machines can share one high score list, kept by a small server on a PC in your network (Python 3, nothing
 to install):
 
     server/scores.py                                    # port 6560, the list is kept in server/scores.json
@@ -80,6 +82,9 @@ It is made for your own network: there is no password, and anybody who reaches t
 - Atari ST: STinG (`make run` starts the kit's); in Hatari the PC's own server is `SCORES=10.0.2.2`.
 - QL: [fujinet-ql](https://github.com/joergr72idb/fujinet-ql) next to this folder; so far for the emulator only. `make disk`
   puts its driver on the disk too, and the disk's `BOOT` starts driver and game.
+
+- TI-99/4A: a TIPI, with [fujinet-network-ti99-4a](https://github.com/joergr72idb/fujinet-network-ti99-4a) from the kit;
+  so far in the emulator only (`tools/setup-tipi.sh` in the kit first).
 
 ## No tap is lost
 
@@ -104,6 +109,9 @@ Online scores (2026-12-29), in the emulators: all nine sent a score and showed t
 ran without a late step. With the server off all nine said so and went on, with a silent server too (not tried on
 the PC). The three letters with the stick: Atari XL and C64. On real machines
 (2026-12-29): an Atari XL and a C64, each with a FujiNet, sent their scores to the same list.
+
+TI-99/4A (added 2027-01-02, in the emulator only): a whole game, a score sent and the list shown, and the game
+without an answering server. Its speed and its tones were not measured, its sound not listened to yet.
 
 ## Licence
 

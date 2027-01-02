@@ -1,4 +1,4 @@
-/* SOLDER BUGS - a small shooter for nine machines. Bugs fall onto the workbench; the soldering iron
+/* SOLDER BUGS - a small shooter for ten machines. Bugs fall onto the workbench; the soldering iron
  * at the bottom shoots drops of solder at them. A bug that gets through costs a life.
  *
  * Only the calls of retro_platform.h. Everything moves in character cells on a
